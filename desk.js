@@ -43,7 +43,13 @@ async function save(action,refresh=true){
 function change(r){r.approved=false;r.done=false;delete r.hook}
 function go(i){if(page===i)render();else location.hash=i}
 function pick(id,preserve=false){if(!preserve||S.rows.find(x=>x.id===id)?.group!==row()?.group){dbPage=0;query='';fil='全部'}trial=false;cur=id;lab=0}
+function rowLabels(){document.querySelectorAll('[data-act^="edit:"],[data-act^="select:"],[data-act^="choose:"]').forEach(b=>{let x=S.rows.find(x=>x.id===b.dataset.act.split(':')[1]);if(x)b.setAttribute('aria-label',b.textContent+' '+person(x)+' '+x.unit+' R'+roundOf(x)+' '+x.day)})}
 function render(){
+ let record=row()
+ if(record){if(cur!==record.id)cur=record.id
+ if(window.focusRecord!==cur){role=record.audience||'家長';window.focusRecord=cur}
+ sessionStorage.setItem('studio-edit-position',JSON.stringify([cur,role]))}
+
  let r=row(),g=group(),i=page=/^#[0-7]$/.test(location.hash)?Number(location.hash[1]):0
  const groups=unique(S.rows.map(x=>x.group))
  $('root').innerHTML=`<aside><a href="#0" class="brand"><b>${ico('code-xml')}</b><div>程式研習室<small>K / CODE STUDIO</small></div></a>${btn('menu','全部工具','smOnly compact','menu')}<nav>${[0,3,1,5,2,6,4,7].map((n,j)=>`${j===1?'<small>課堂管理</small>':j===5?'<small>課程開發</small>':''}<a href="#${n}" class="${n===i?'on':''}" ${n===i?'aria-current="page"':''}>${ico(icons[n])}${tabs[n]}${n?'<em>0'+n+'</em>':''}</a>`).join('')}</nav><div class="owner"><span class="avatar">柯</span><div>柯議翔<small>程式設計講師</small></div></div></aside>
@@ -51,7 +57,7 @@ function render(){
  <main id="content" tabindex="-1">${i&&r?`<div class="head split"><div><span class="kicker">教學工作台　/　0${i}</span><h1>${tabs[i]}</h1></div><label>目前課堂<select id="record">${g.map(x=>`<option value="${esc(x.id)}" ${r.id===x.id?'selected':''}>${esc(person(x)+' · '+x.unit+' R'+roundOf(x)+' · '+x.day.slice(5))}</option>`).join('')}</select></label></div>`:''}<div class="stack" id="screen"></div>
  <footer class="split pageend">${btn('top','回到頂端','link','arrow-up')}<span>柯議翔　/　教學工作流 · AI 協作開發</span><div class="row"><a href="https://kystr.github.io/slide-studio/" target="_blank" rel="noopener">九套互動簡報 ↗</a>${local?'':'<a href="lab/#'+i+'" target="_blank" rel="noopener">初版獨立教具 ↗</a>'}${btn('about','工具與實作','link')}</div></footer></main></div>`
  $('screen').innerHTML=r?[home,assist,office,db,design,workflow,code,team][i]():`<section><h2>建立第一筆教學紀錄</h2><p>使用學員代碼和暱稱，不需要輸入姓名或聯絡資料。</p>${btn('new','新增紀錄','','plus')} ${btn('import','匯入資料')}</section>`
- if(r&&local)$('screen').insertAdjacentHTML('beforeend',platformLinks(i));document.querySelectorAll('[data-act^="choose:"]').forEach(b=>{let x=S.rows.find(x=>x.id===b.dataset.act.slice(7));if(x)b.setAttribute('aria-label',b.textContent+' '+person(x)+' '+x.unit+' R'+roundOf(x))});lucide.createIcons();if(i===4&&r){scale();artCount()};if(i===3&&r)filter();if(i===6&&r)runLab();if(i===7&&r)schedule();if(i&&r)shortcuts()
+ if(r&&local)$('screen').insertAdjacentHTML('beforeend',platformLinks(i));document.querySelectorAll('[data-act^="choose:"]').forEach(b=>{let x=S.rows.find(x=>x.id===b.dataset.act.slice(7));if(x)b.setAttribute('aria-label',b.textContent+' '+person(x)+' '+x.unit+' R'+roundOf(x))});lucide.createIcons();if(i===4&&r){scale();artCount()};if(i===3&&r)filter();if(i===6&&r)runLab();if(i===7&&r)schedule();if(i&&r)shortcuts();rowLabels()
  document.querySelector('nav .on')?.scrollIntoView({block:'nearest',inline:'nearest'});document.title=tabs[i]+' · 程式研習室｜柯議翔'
 }
 const metric=(icon,s,v)=>`<div class="panel metric"><i>${ico(icon)}</i><div><span>${s}</span><b>${v}</b></div></div>`
@@ -80,7 +86,7 @@ function filter(){
  document.querySelector('[data-act="csv"]').textContent='匯出篩選 CSV · '+all.length+' 筆'
  $('pager').innerHTML=paged&&all.length>size?`<div class="split">${btn('prev','上一頁','ghost compact')}<small>${dbPage+1} / ${Math.ceil(all.length/size)} · 共 ${all.length} 筆</small>${btn('more','下一頁','ghost compact')}</div>`:''
  $('results').innerHTML=!a.length?'沒有符合的紀錄':!d&&mode!=='看板'&&matchMedia('(max-width:700px)').matches?a.map(x=>`<div class="line"><div class="split"><b>${esc(person(x)+' · '+x.unit+' R'+roundOf(x)+' '+(x.score??'—'))}</b>${pill(x)}</div><div class="split"><small>${esc(x.day)}</small><div>${btn('select:'+x.id,'軌跡','link')+btn('edit:'+x.id,'編輯','compact ghost')+btn('choose:'+x.id,'回饋','link')}</div></div></div>`).join(''):!d&&mode!=='看板'?table(['學生','日期','單元','成績','狀態','操作'],a.map(x=>[btn('select:'+x.id,x.alias+' · '+x.student,x===row()?'compact':'link'),esc(x.day),esc(x.unit)+' R'+roundOf(x),x.score??'—',pill(x),btn('edit:'+x.id,'編輯','compact ghost')+btn('choose:'+x.id,'回饋','link')])):`<div class="${d?'three':'four'}">${keys.includes('統整')?'<div class="alert">教師驗算發現兩個錯誤。五段加總是 120 分鐘，模型寫成 110。合法的 0 分也要補練，條件應為 0 ≤ 成績 ＜ 70，缺交另計。請勿直接採用原稿。</div>':''}${keys.map(k=>{let b=a.filter(x=>(d?x.day:statusOf(x))===k);return `<div class="board"><b>${esc(k)} · ${b.length}</b>${b.map(x=>`<button data-act="edit:${esc(x.id)}">${esc(person(x)+' · '+x.unit)}<small>${esc(assignment(x))}</small></button>`).join('')}</div>`}).join('')}</div>`
- hits()
+ hits();rowLabels()
 }
 let hitLimit=6
 function hits(){let found=notes.filter(n=>(n.note+n.deck+n.id).toLowerCase().includes(val('find').toLowerCase()));$('hits').innerHTML=`<small>顯示 ${Math.min(found.length,hitLimit)} / ${found.length} 頁</small>`+found.slice(0,hitLimit).map(n=>`<div class="line"><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.deck+' · '+n.id)} ↗</a><p>${esc(n.note)}</p>${btn('tag:'+n.id,citations().includes(n.id)?'取消引用':'加入共備','compact ghost')}</div>`).join('')+(found.length>hitLimit?btn('moreNotes','顯示其餘 '+(found.length-hitLimit)+' 頁'):found.length?'':'找不到相關頁面')}
@@ -183,7 +189,7 @@ function frame(i,edit,ratio){return `<div class="artframe" style="aspect-ratio:1
 function design(){
  let [name,title,body,line,image]=visuals[art],e=temp('art'+art)||artSet()[art]||{title,body,line,image}
  diagramSteps=e.steps||null;ratio=e.ratio||1.25;return `<section><div class="split"><h2>六款教學設計 · 點選版型</h2><a href="teaching.pdf" target="_blank" rel="noopener">查看匯入 Canva 的六頁原稿 ↗</a>${aiBtn('設計')}</div><div class="three gallery">${visuals.map(([n],i)=>`<button class="${art===i?'active':''}" data-act="art:${i}">${frame(i,artSet()[i],1.25)}<strong>0${i+1}　${n}</strong><small class="artCaption">${esc(artSet()[i]?.title||visuals[i][1])}<br>${esc(artSet()[i]?.body||visuals[i][2])}<br><b>${esc(artSet()[i]?.line||visuals[i][3])}</b></small></button>`).join('')}</div></section>
- <section id="editor" class="pair"><div id="preview">${frame(art,e,ratio)}</div><div class="stack"><h2>${name}</h2><small>編輯時分版型暫存在分頁，按「儲存設計」保留定稿。</small><div class="row">${btn('diagram','製作三步圖解','ghost','git-branch')+btn('adopt','帶入本堂挑戰')+btn('adoptPlan','帶入共備內容')+btn('illustrate','換回插圖','link')}</div>${field('title','主標 · 12 字內',e.title,'text','maxlength="60"')+area('body','說明 · 32 字內',e.body,3)+field('line','行動文字 · 19 字內',e.line,'text','maxlength="60"')+select('image','AI 插圖',['電腦','除錯','迴圈'],['電腦','除錯','迴圈'][e.image])+select('size','比例',['直式 4:5','方形 1:1','橫式 16:9'],ratio===1.25?'直式 4:5':ratio===1?'方形 1:1':'橫式 16:9')}<div id="artCount" role="status"></div><div class="row">${btn('png','輸出 PNG','','download')+btn('saveart','儲存設計')+btn('restoreArt','回到已存稿','link')+btn('factoryArt','載入原始版型','link')+btn('undoArt','取回前一版','link','undo-2')}</div></div></section>`}
+ <section id="editor" class="pair"><div style="min-width:0"><div id="preview">${frame(art,e,ratio)}</div>${btn('zoomArt','原尺寸校對','ghost compact','zoom-in')}</div><div class="stack"><h2>${name}</h2><small>編輯時分版型暫存在分頁，按「儲存設計」保留定稿。</small><div class="row">${btn('diagram','製作三步圖解','ghost','git-branch')+btn('adopt','帶入本堂挑戰')+btn('adoptPlan','帶入共備內容')+btn('illustrate','換回插圖','link')}</div>${field('title','主標 · 12 字內',e.title,'text','maxlength="60"')+area('body','說明 · 32 字內',e.body,3)+field('line','行動文字 · 19 字內',e.line,'text','maxlength="60"')+select('image','AI 插圖',['電腦','除錯','迴圈'],['電腦','除錯','迴圈'][e.image])+select('size','比例',['直式 4:5','方形 1:1','橫式 16:9'],ratio===1.25?'直式 4:5':ratio===1?'方形 1:1':'橫式 16:9')}<div id="artCount" role="status"></div><div class="row">${btn('png','輸出 PNG','','download')+btn('saveart','儲存設計')+btn('restoreArt','回到已存稿','link')+btn('factoryArt','載入原始版型','link')+btn('undoArt','取回前一版','link','undo-2')}</div></div></section>`}
 function scale(){document.querySelectorAll('.artframe article').forEach(a=>a.style.transform='scale('+a.parentElement.clientWidth/1080+')')}
 function artEdit(){return {steps:diagramSteps,title:val('title'),body:val('body'),line:val('line'),ratio,image:$('image').selectedIndex}}
 function preview(){artCount();ratio=[1.25,1,.5625][$('size').selectedIndex];let e=artEdit();temp('art'+art,e);$('preview').innerHTML=frame(art,{...e,title:graphemes(e.title).slice(0,12).join(''),body:graphemes(e.body).slice(0,32).join(''),line:graphemes(e.line).slice(0,19).join('')},ratio);scale()}
@@ -213,6 +219,7 @@ function runLab(){
  let fail=lines.filter(x=>!x.ok).sort((a,b)=>a.arr.length-b.arr.length)[0]
  $('labHint').textContent=fail?`先用 [${fail.arr}] 重現錯誤。${!gt?'請比較小於和大於會留下哪一個值。':'檢查初始值是否來自輸入。'}`:'全部通過。試著新增反例，並口述空串列的處理方式。'
  report=`教師測試：最大值 ${lines.length-lines.filter(x=>!x.ok).length}/${lines.length} 通過。輸入 [${a}] 得 ${show(lines.at(-1).m)}。`+(fail?`反例 [${fail.arr}] 預期 ${fail.expected}，得到 ${fail.m}。`:'')
+ report+=' 自訂測試'+(cases.some(x=>JSON.stringify(x)===JSON.stringify(a))?'與內建重複，合計 '+cases.length+' 種不同輸入。':'為新增案例。')
  $('trace').innerHTML=table(['索引','輸入','原值','更新後'],trace)
  $('tests').innerHTML=`<p class="rule">${esc(report)}</p>`+table(['輸入','預期','實測'],lines.map(x=>[x.arr.length>5?`<details><summary>${x.arr.length} 項</summary><div class="wrap">[${x.arr}]</div></details>`:'['+x.arr+']',show(x.expected),`<span class="pill ${x.ok?'':'red'}">${show(x.m)}</span>`]))
 }
@@ -296,7 +303,7 @@ async function action(k,id){
  case 'approve':if(unmatched(r,r.draft).length){pop('逐句核對新增內容',`<p>下列語句不同於模板，請先核對原始紀錄。</p><p>${esc(source(r))}</p>${unmatched(r,r.draft).map(t=>`<label class="row"><input type="checkbox" class="evidence" style="width:auto">${esc(t)}</label>`).join('')}${btn('verified','已核對每句，核准','')}`);break}
  case 'verified':if(document.querySelector('.evidence:not(:checked)'))throw Error('請逐句確認');if(warn(r).length)throw Error(warn(r).join('、'));r.approved=new Date().toISOString();return save('已核准')
  case 'closecase':r.done=!r.done;return save(r.done?'追蹤結案':'重新開啟')
- case 'event':if(r.approved)savefile('課堂紀錄.json',JSON.stringify({...payload(r),receipts:r.hook||{},student:r.student,course:mapped(r),day:r.day,stop:r.stop,feedback:r.draft,contact:''},null,2));break
+ case 'event':if(r.approved)savefile('課堂紀錄.json',JSON.stringify({...payload(r),receipts:r.hook||{},student:r.student,alias:r.alias,group:r.group,audience:r.audience,round:roundOf(r),course:mapped(r),day:r.day,stop:r.stop,feedback:r.draft,contact:''},null,2));break
  case 'guess':$('why').innerHTML=`<p>${val('guess').replace(/[\[\]\s]/g,'').replaceAll('，',',')==='0,1,2'?'正確':'再看一次內圈的起點'}。Notion AI 回答 [0,1,2]，以 Python 實跑相符。</p>${table(['i','j','i+j'],[[0,0,0],[0,1,1],[1,1,2]])}`;break
  case 'notion':notionExample();break
  case 'evidence':pop('Zapier 草稿 · 實測紀錄',`<p>測試環境為 Zapier 的停用草稿。沒有向家長發送任何訊息。</p><div class="rule">Catch Hook → 限定 lesson.reviewed → 限定 follow_up → 依 EventID 尋找 → 已存在則略過 → 否則寫入 Zapier Tables</div>${table(['輪次','EventID','結果','累計'],[['第一次','DEMO-ARRAY-013','新增待補練',1],['重播','DEMO-ARRAY-013','略過新增',1]])}<p>第一次檢查發現 Lesson 送來數字 13，原流程只收文字。調整型別後，用陣列示範在實表確認去重。這裡可以用同樣的篩選規則離線重播。</p>${btn('simulate','開啟重播','')}`);break
@@ -325,6 +332,7 @@ async function action(k,id){
  case 'exercise':exercise(id);break
  case 'execute':exerciseExercise();break
  case 'attachExtra':if(!r.unit.includes(problem))throw Error('本堂為 '+r.unit+'，不可將'+problem+'測試附入。請切換目前課堂。');if(!extraResult||extraKey!==JSON.stringify([row().id,problem,val('val'),val('variant')]))throw Error('請依目前輸入重新測試');clearDraft(r);r.tests=extraResult;return save('已附教師測試，舊稿可比對')
+ case 'zoomArt':pop('原尺寸校對 · 可上下左右捲動','<div style="min-width:0;max-width:100%;overflow:auto;max-height:65vh" tabindex="0"><div style="width:1080px">'+$('preview').innerHTML+'</div></div>');scale();break
  case 'fix':$('init').selectedIndex=1;$('op').selectedIndex=0;cacheLab();runLab();break
  case 'python':case 'js':case 'attach':if(!report)throw Error('請修正輸入');if(k==='js')return savefile('maximum.js',snippet);if(k==='python')return savefile('maximum.py',pythonSource);if(!arrayUnit())throw Error('目前為 '+r.unit+'，請先切換到陣列課或選擇符合單元的實驗。');clearDraft(r);r.lab={language:val('language'),input:val('arr'),init:val('init'),op:val('op')};r.tests=report;return save('已附教師測試，暫稿可在課後回饋取回')
  case 'plan':if(S.plans[courseKey()]||temp('plan')?.parts.some(Boolean))return pop('保留目前教案？',`<p>重新編排會產生新草稿。舊版本可透過「取回先前教案」還原。</p>${btn('replacePlan','保留舊版並重新編排','')}`);return plan()
@@ -368,6 +376,8 @@ async function boot(){
  ;[notes,examples]=await Promise.all(['notes','examples'].map(x=>fetch(x+'.json').then(r=>r.json())))
  if(local){let d=await api('load');rev=d.rev;hooks=d.hooks;platforms=d.links||{};S=d.data||demo()}
  else {publicBase=localStorage.getItem(storeKey);S=JSON.parse(publicBase||'null')||demo()}
+ let position=JSON.parse(sessionStorage.getItem('studio-edit-position')||'null')
+ if(position&&S.rows.some(x=>x.id===position[0])){window.focusRecord=cur=position[0];role=['學生','家長'].includes(position[1])?position[1]:'家長'}
  checkpoint=JSON.stringify(S);render()
 }
 boot().catch(e=>$('root').textContent='開啟失敗，請重新整理。'+e.message)
@@ -549,6 +559,8 @@ window.addEventListener('storage',e=>{if(!local&&e.key===storeKey)toast('其他�
 
 
 function validateTimes(parts){
+ let rule=parts[2].normalize('NFKC').replace(/\s/g,'')
+ if(/(?:^|[^\d.])0(?:\.0+)?(?:<|小於)(?:成績|分數|得分|score|x)|(?:分數|成績|得分|score|x)(?:>|大於)0(?:\.0+)?(?![\d.])|(?:零|0)分(?:不需|不必|不用|免)補練/i.test(rule))throw Error('補練應包含零分，請檢查統整稿的成績區間。')
  const total=/(?:總(?:教學|課程|上課)?(?:時數|時長|時間|長度|計|共|共計)|合(?:計|共)|加總|全(?:程|課|堂)|共計?|課程(?:長度|時數|時間)|教學時數|時長|時數|整堂課|預計用時|預計耗時|總長|共需|共用|總計需時|一共|總和|本節課|本堂課|課長|耗時|總課時)[約為是需共計:\s]*(\d+(?:\.\d+)?)\s*(小時|分鐘|分(?!數|組|別|配|析)|minutes?|mins?|hours?|hrs?)/gi
  for(let part of parts){
  let normalized=timeText(part)
