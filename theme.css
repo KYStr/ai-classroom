@@ -55,3 +55,4 @@
 
 @media(max-width:385px){#screen table:not(#trace table) td,#screen table:not(#trace table) th{padding-inline:4px}}
 @media(max-width:900px),(pointer:coarse){#root header select,#root select,#root button,#root nav a,#root .smOnly{min-height:44px}}
+@media(max-width:540px){#screen .gallery{grid-template-columns:minmax(0,1fr)} #screen .gallery button{width:100%;max-width:100%}}

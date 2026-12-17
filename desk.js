@@ -5,7 +5,7 @@ const local=!!document.body.dataset.session,storeKey='kystr-v3',demo=()=>({rows:
 let platforms={},S=demo(),rev=0,hooks=[],cur='S02-2',mode='table',fil='全部',query='',art=0,ratio=1.25,role='家長',notes=[],examples={},clockTimer,notifyTimer,busy=false,planM=[10,35,50,15,10],page=0,lab=0,playing=false,dirty=false
 const modal=$('modal'),row=()=>S.rows.find(x=>x.id===cur)||S.rows[0],group=()=>S.rows.filter(x=>x.group===row()?.group),mine=()=>group().filter(x=>x.student===row()?.student).sort((a,b)=>a.day.localeCompare(b.day)||a.lesson-b.lesson||roundOf(a)-roundOf(b)),unit=()=>group().filter(x=>x.unit===row()?.unit&&roundOf(x)===roundOf(row())),active=()=>unit().filter(x=>latest(x)&&!x.done&&statusOf(x)!=='已完成')
 function statusOf(r){return r.score===null?'待補交':r.score<S.limit?'需補練':!r.complete?'進行中':'已完成'}
-function pill(r){let x=statusOf(r)+(r.done?' · 已結案':'');return `<span class="pill ${x==='待補交'?'red':x==='已完成'?'':'warn'}">${x}</span>`}
+function pill(r){let x=statusOf(r)+(r.done?' · 已結案':!latest(r)?' · 已重測':'');return `<span class="pill ${x==='待補交'?'red':x==='已完成'?'':'warn'}">${x}</span>`}
 function stats(rows){let a=rows.filter(x=>x.score!==null),tenths=a.reduce((a,x)=>a+Math.round(x.score*10),0),average=n=>n?Math.floor((tenths*2+n)/(2*n))/10:'—';return {n:a.length,sum:tenths/10,avg:average(a.length),all:average(rows.length),miss:rows.length-a.length,low:a.filter(x=>x.score<S.limit).length}}
 function mapped(r){let a={初階:['Scratch 實戰','Scratch 菁英'],中階:['Python 程式開發','Python 程式進階','JavaScript 程式開發'],高階:['HTML5 網頁程式開發','網路與資料庫應用','演算法研究與應用']}[r.level];return r.mode==='實體'?'實體課 L'+r.lesson:(a?.[Math.floor((r.lesson-1)/15)]||'超出映射範圍')+' L'+((r.lesson-1)%15+1)}
 function source(r){return `單元：${r.unit}，節次 L${r.lesson}，教材：${mapped(r)}，進度：${r.complete?'已完成':'未完成，停在'+r.stop}。${r.score===null?'缺交，分數未知。':r.score+' 分。'}驗收：${r.proof} ${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''} 下一步：${punctuate(r.next)}${r.tests}`}
@@ -275,18 +275,18 @@ function timing(){return phases.map((x,i)=>phaseName(x)+planM[i]+' 分').join('�
 function currentPlan(){let p=S.plans[planKey()];return p?.key===sign()?p:null}
 function team(){
  let r=row(),draft=temp('plan'),p=draft||S.plans[planKey()],stale=p&&p.key!==sign();if(stale)p={...p,ok:false};planM=p?.times||[10,35,50,15,10]
- return `<section class="stack"><div class="split"><h2>19:00 – 21:00　${esc(r.unit)}</h2>${unit().some(z=>jsClass(z)!==jsClass())?'<p class="rule">混合教材班，統計涵蓋全班。教案分語言核定，目前為 '+(jsClass()?'JavaScript':'Python')+'。</p>':''}${stale?'<div class="alert">課堂依據已更新。以下保留原教案供修訂，舊核定已失效。請比對新分組、證據與引用後重新核定。</div>':''}${btn('library','選取講義')}</div><p>${esc(brief())}</p><div class="row">${phases.map((x,i)=>field('min'+i,phaseName(x),planM[i],'number','min="1" max="116" style="width:95px"')).join('')}</div><div id="schedule"></div><div class="wrap">${esc(refs()||'尚未附加講義。可從學生資料庫下方搜尋教師筆記。')}</div><div class="row">${btn('plan','依現況編排','')+(temp('previous')?btn('previousPlan','取回先前教案','ghost','undo-2'):'')+aiBtn('教案')+btn('example','看三次模型交接','link')}</div></section>
+ return `<section class="stack"><div class="split"><h2>19:00 – 21:00　${esc(r.unit)}</h2>${unit().some(z=>lessonLanguage(z)!==lessonLanguage())?'<p class="rule">混合教材班，統計涵蓋全班。教案分語言核定，目前為 '+lessonLanguage()+'。</p>':''}${stale?'<div class="alert">課堂依據已更新。以下保留原教案供修訂，舊核定已失效。請比對新分組、證據與引用後重新核定。</div>':''}${btn('library','選取講義')}</div><p>${esc(brief())}</p><div class="row">${phases.map((x,i)=>field('min'+i,phaseName(x),planM[i],'number','min="1" max="116" style="width:95px"')).join('')}</div><div id="schedule"></div><div class="wrap">${esc(refs()||'尚未附加講義。可從學生資料庫下方搜尋教師筆記。')}</div><div class="row">${btn('plan','依現況編排','')+(temp('previous')?btn('previousPlan','取回先前教案','ghost','undo-2'):'')+aiBtn('教案')+btn('example','看三次模型交接','link')}</div></section>
  ${scaffold()}<div class="three">${agents.map((t,i)=>`<section class="stack"><h2>0${i+1}　${t}</h2>${area('agent'+i,['設計輸入與預期','找反例與風險','修訂後的驗收題'][i],p?.parts[i]||'',9)}</section>`).join('')}</div>
  <section><div class="split"><div><h2 id="planState">${p?.ok?'教師已核定':'等待教師驗收'}</h2><p>檢查分組、時間、題目與答案。成績或引用改變後須重新共備。</p></div><div class="row">${btn('accept','核定並儲存','')+btn('lesson','匯出教案')+link(4,'設計教材','link')}</div></div></section>`}
 function schedule(){
  planM=phases.map((_,i)=>+val('min'+i));let total=planM.reduce((a,b)=>a+b,0),ok=total===120&&planM.every(n=>n>0&&Number.isInteger(n)),t=1140,time=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
  $('schedule').innerHTML=ok?`<div class="rule">${phases.map((x,i)=>time(t)+'–'+time(t+=planM[i])+' '+phaseName(x)).join('　')}</div>`:`<div class="alert">${planM.map((v,i)=>v>0&&Number.isInteger(v)?'':phases[i]+' 應為正整數。').join('')}${total===120?'':'目前 '+total+' 分，請調到 120 分鐘。'}</div>`;return ok}
 function planText(){return (unit().length===1?'僅一位學生。個別實作與教師核對，不安排分組與同儕互評。':'')+brief()+'\n全程 120 分鐘。零分是有效成績，缺交另列。\n'+timing()+'\n'+unique(unit().map(x=>x.tests).filter(Boolean)).join('\n')+(refs()?'\n\n## 引用講義\n'+refs():'')}
-async function putPlan(parts,ok=false){if(!ok&&unit().length===1)parts=parts.map(s=>s.replaceAll('基礎組','先自行').replaceAll('進階組','完成後再').replaceAll('實作組','個別實作'));if(!schedule())throw Error('請先修正時程');if(ok){validateTimes(parts);if(unit().length===1&&/基礎組|進階組|實作組|交換作品|兩人一組|互相評分|同學互評|兩人互評/.test(parts[2]))throw Error('個別教學請改為教師核對或自行檢查。')}if(ok&&/分數\s*>\s*0(?!\d)/.test(parts[2].normalize('NFKC')))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');let prev=(!ok&&temp('plan'))||S.plans[planKey()];if(prev)temp('previous',prev);S.plans[planKey()]={parts,times:planM,ok,key:sign(),snapshot:ok?lessonBody(parts):null,criteria:ok?rubric():null,language:jsClass()?'JavaScript':'Python'};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
+async function putPlan(parts,ok=false){if(!ok&&unit().length===1)parts=parts.map(s=>s.replaceAll('基礎組','先自行').replaceAll('進階組','完成後再').replaceAll('實作組','個別實作'));if(!schedule())throw Error('請先修正時程');if(ok){validateTimes(parts);if(unit().length===1&&/基礎組|進階組|實作組|交換作品|兩人一組|互相評分|同學互評|兩人互評/.test(parts[2]))throw Error('個別教學請改為教師核對或自行檢查。')}if(ok&&/分數\s*>\s*0(?!\d)/.test(parts[2].normalize('NFKC')))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');let prev=(!ok&&temp('plan'))||S.plans[planKey()];if(prev)temp('previous',prev);S.plans[planKey()]={parts,times:planM,ok,key:sign(),snapshot:ok?lessonBody(parts):null,criteria:ok?rubric():null,language:lessonLanguage()};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
 function plan(){
  let x=row(),special=topic(x.unit);if(special)return putPlan([workshop()+special[0]+' 先做「'+x.next+'」。',special[1]+(stats(unit()).miss?' 缺交者先確認先前作品。':''),special[2].replace('基礎組',unit().every(z=>statusOf(z)==='已完成')?'全員先':'基礎組').replace('進階組',unit().every(z=>statusOf(z)==='已完成')?'接著全員':'進階組').replace('進階組',unit().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')])
  let arr=arrayUnit()
- return putPlan([workshop()+`以「${x.next}」開始。${arr?'輸入 [-7,-3,-10]，預測最大值，再逐步記錄。':'先讓學生示範原作，再換一組輸入重試。'}`,`${stats(unit()).miss?'待補交 '+stats(unit()).miss+' 人需先確認原作。':''}${arr?'初始為零會錯過所有負值。用 [-8] 測一次。':unit().length===1?'只看成品無法確認理解，請學生向老師逐步演示並解釋。':'只看成品無法確認理解，交換作品並要求說明每一步。'}`,`實作組：${assignment(x)}。${unit().some(z=>statusOf(z)==='已完成')?'進階組自訂反例。':''}${unit().length>1?'兩人互評。':'先自評，再由老師追問。'}\n出口題：${arr?'[-7,-3,-10] 最大值？答案 −3，從第一項開始比較。':'針對「'+x.next+'」交付兩份測試紀錄。甲只附成品，乙列輸入、預測、實測和差異。哪一份可以複驗？答案為乙。請在自己的作品更改一個輸入，補上同樣四欄。'}`])}
+ return putPlan([workshop()+`以「${x.next}」開始。${arr?'輸入 [-7,-3,-10]，預測最大值，再逐步記錄。':'先讓學生示範原作，再換一組輸入重試。'}`,`${stats(unit()).miss?'待補交 '+stats(unit()).miss+' 人需先確認原作。':''}${arr?'初始為零會錯過所有負值。用 [-8] 測一次。':unit().length===1?'只看成品無法確認理解，請學生向老師逐步演示並解釋。':'只看成品無法確認理解，交換作品並要求說明每一步。'}`,`實作組：${punctuate(assignment(x))}${unit().some(z=>statusOf(z)==='已完成')?'進階組自訂反例。':''}${unit().length>1?'兩人互評。':'先自評，再由老師追問。'}\n出口題：${arr?'[-7,-3,-10] 最大值？答案 −3，從第一項開始比較。':'針對「'+x.next+'」交付兩份測試紀錄。甲只附成品，乙列輸入、預測、實測和差異。哪一份可以複驗？答案為乙。請在自己的作品更改一個輸入，補上同樣四欄。'}`])}
 let task,answer
 function archive(t){
  let keys=examples[t]&&!agents.includes(t)?[t]:agents
@@ -464,13 +464,24 @@ const lessons={
 迴圈:['在紙上先寫出 range(1,4) 每一輪的 i 和累積值，接著用程式相加。','錯把終點也算進去會得到 10。用 range(1,1) 測試，應執行零次。','基礎組核對 1+2+3=6，進階組試負步長。出口題 range(4,1,-1) 的總和？答案 4+3+2=9。'],
 函式:['把 double(4) 的結果交給下一行加 1，分別試 print 與 return。','只印出 8 並未把數字交回呼叫者。Python 回傳 None 後再加 1 會產生 TypeError。','基礎組改成 return x*2，進階組巢狀呼叫。出口題 double(double(3))+1 的結果？答案 13。']}
 let extraResult='',problem,extraKey=''
+function scratch(r=row()){return /Scratch/i.test(mapped(r)+' '+r.unit)}
+function lessonLanguage(r=row()){return scratch(r)?'Scratch':jsClass(r)?'JavaScript':'Python'}
 function jsClass(r=row()){return /javascript|\bjs\b/i.test(r.unit+' '+mapped(r))}
-function planKey(){let legacy=courseKey(),lang=jsClass()?'JavaScript':'Python',key=legacy+'@'+lang;return !S.plans[key]&&S.plans[legacy]?.language===lang?legacy:key}
-function exercise(id){problem=id;extraResult='';extraKey='';let prev=temp('practice-'+row().id+'-'+problem);pop(id+' · 單步追蹤',`<p>${id==='迴圈'?jsClass()?'預測 for (let i=1; i&lt;n; i++) 每輪的累積值。':'預測 range(1,n) 每一輪的 i 和累積值。':jsClass()?'比較 console.log 與 return，結果加 1 會得到什麼？':'比較 double(n) 的 print 與 return，下一行加 1 會得到什麼？'}</p>${field('val','輸入整數 1–20',prev?.n??4,'number')+select('variant','版本',id==='迴圈'?['包含終點','排除終點']:[jsClass()?'console.log':'print','return'],prev?.variant)+btn('execute','執行測試','')}<div id="exp"></div>${row().unit.includes(problem)?btn('attachExtra','附到紀錄並重新審核'):'<p class="rule">這是跨單元練習，切換到對應的課堂才能附入。</p>'}`)}
+function planKey(){let legacy=courseKey(),lang=lessonLanguage(),key=legacy+'@'+lang;return !S.plans[key]&&S.plans[legacy]?.language===lang?legacy:key}
+function exercise(id){problem=id;if(scratch()&&id==='迴圈')return blockExercise();extraResult='';extraKey='';let prev=temp('practice-'+row().id+'-'+problem);pop(id+' · 單步追蹤',`<p>${id==='迴圈'?jsClass()?'預測 for (let i=1; i&lt;n; i++) 每輪的累積值。':'預測 range(1,n) 每一輪的 i 和累積值。':jsClass()?'比較 console.log 與 return，結果加 1 會得到什麼？':'比較 double(n) 的 print 與 return，下一行加 1 會得到什麼？'}</p>${field('val','輸入整數 1–20',prev?.n??4,'number')+select('variant','版本',id==='迴圈'?['包含終點','排除終點']:[jsClass()?'console.log':'print','return'],prev?.variant)+btn('execute','執行測試','')}<div id="exp"></div>${!scratch()&&row().unit.includes(problem)?btn('attachExtra','附到紀錄並重新審核'):'<p class="rule">這是跨單元練習，切換到對應的課堂才能附入。</p>'}`)}
+function blockExercise(){
+ extraResult='';extraKey=''
+ pop('Scratch · 迴圈積木',`<p>將角色的 x 設為 0。重複指定次數，每次把 x 改變 10。先預測角色的最後位置。</p>${field('val','重複次數 1–20',4,'number')+select('variant','移動方向',['向右 10','向左 10'],'向右 10')+btn('execute','執行測試','')}<div id="exp"></div>${row().unit.includes('迴圈')?btn('attachExtra','附到紀錄並重新審核'):''}`)
+}
 function exerciseExercise(){
  extraResult=''
  let n=+val('val'),fix=$('variant').selectedIndex,loop=problem==='迴圈'
  if(!Number.isInteger(n)||n<1||n>20)throw Error('請輸入 1 至 20')
+ if(loop&&scratch()){
+ let step=fix?-10:10
+ extraKey=JSON.stringify([row().id,problem,val('val'),val('variant')])
+ extraResult=`教師測試：Scratch 迴圈，從 x = 0 開始，重複 ${n} 次，每次改變 ${step}，最後 x = ${n*step}。`
+ $('exp').innerHTML=table(['重複次數','原位置','新位置'],Array.from({length:n},(_,i)=>[i+1,i*step,(i+1)*step]))+'<p>'+esc(extraResult)+'</p>';return}
  let steps=[],sum=0;if(loop){for(let i=1;i<=n-fix;i++){sum+=i;steps.push([i,sum])}}else steps=[['double('+n+')',fix?n*2:'印出 '+n*2+(jsClass()?'，回傳 undefined':'，回傳 None')],['結果 + 1',fix?n*2+1:jsClass()?'NaN':'TypeError']]
  extraKey=JSON.stringify([row().id,problem,val('val'),val('variant')]);extraResult=`教師測試：${jsClass()?'JavaScript':'Python'} ${problem}（${val('variant')}）輸入 ${n}，預期 ${loop?(n-1)*n/2:2*n+1}，得到 ${loop?sum:steps[1][1]}。`
  $('exp').innerHTML=table(['步驟','結果'],steps)+'<p>'+esc(extraResult)+'</p>'+esc(loop?`${jsClass()?'i < '+n:'range(1,'+n+')'} 不含終點，應為 ${(n-1)*n/2}。${fix?'這次正確排除了終點。':'這次把終點 '+n+' 也加進去，因此得到 '+sum+'。'}`:fix?`return 傳回 ${2*n}，下一行加 1 得 ${2*n+1}。`:jsClass()?`console.log 印出 ${2*n}，未指定 return 的函式回傳 undefined，加 1 得 NaN。`:`print 印出 ${2*n}，函式只回傳 None，不能直接加 1。`)
@@ -556,7 +567,7 @@ function rubric(){
  '迴圈':['range(1,4) 每次的 i 是什麼？','畫三格追蹤表，依次填 1、3、6','把終點改為 1，能說明總和為 0','如果先檢查停止條件，最後一輪還會跑嗎？'],
  '陣列':['全負數的最大值可能是零嗎？','追蹤 −7、−3、−10，依次記錄 −7、−3、−3','用 [−8] 與空串列驗證，分別回傳 −8 與 '+(jsClass()?'null':'None'),'初始值有出現在輸入裡嗎？'],
  '函式':['印出 8 和傳回 8 有什麼差別？','寫 double(4)+1，回傳 9，用 assert 驗證','巢狀呼叫 double(double(3)) 得 12','把輸出接到下一行時，變數實際存了什麼？']
- }[jsClass()&&/函式|迴圈/.test(x.unit)?'JS':x.unit]||[unique(unit().map(z=>z.next)).sort().join('、'),'照原作重做，說明輸入、處理與輸出','換一組邊界值，先預測再驗證','第幾步開始和預測不一樣？']
+ }[scratch()?'Scratch':jsClass()&&/函式|迴圈/.test(x.unit)?'JS':x.unit]||[unique(unit().map(z=>z.next)).sort().join('、'),'照原作重做，說明輸入、處理與輸出','換一組邊界值，先預測再驗證','第幾步開始和預測不一樣？']
  let a=stats(unit()),ready=unit().filter(z=>statusOf(z)==='已完成').length,pending=unit().filter(z=>statusOf(z)==='進行中').length,single=unit().length===1
  return [['暖身',single?'個別作答，再向老師口述':'先個別作答，再同桌比對',q[0]],...(a.miss?[['待補交 '+a.miss+' 人','先確認是否已上傳原作，再核對進度','完成補交或約定下次驗收']]:[]),...(a.low?[['補練 '+a.low+' 人',q[1],'逐步口述並獨立重跑，兩次一致']]:[]),...(pending?[['成績達標但未完成 '+pending+' 人','先依停留章節補完，再做進階任務','重現原題並展示完整可執行作品']]:[]),...(ready?[['完成且達標 '+ready+' 人',q[2],single?'自己重跑並向老師解釋兩組輸入的差異':'交換作品，解釋兩組輸入的差異']]:[]),['卡關追問',q[3],'只給提示，保留一次自行修正機會'],['出口評量','預測、追蹤、解釋各 1 分','完成作品且達 2 分才進階，其餘下堂以反例重測']]
 }
@@ -630,7 +641,7 @@ function validateTimes(parts){
  let normalized=timeText(part)
  for(let [,amount,u] of normalized.matchAll(total))if(Number(amount)*(/^(?:小時|h)/i.test(u)?60:1)!==120)throw Error('文稿中的總時數與課表不符，請刪除重複的時數或改成 120 分鐘。')
  }
- let re=/(暖身|示範|實作|互評|師生核對|出口題)(?:(?!暖身|示範|實作|互評|師生核對|出口題)[^\d。！？\n]){0,24}([0-9]+(?:\.\d+)?)\s*(?:分鐘|分(?!組|別|數|配|析|鐘)|min)/gi
+ let re=/(暖身|示範|實作|互評|師生核對|出口題)(?:(?!先花|請先|其中|子活動|先用|暖身|示範|實作|互評|師生核對|出口題)[^\d。！？\n]){0,24}([0-9]+(?:\.\d+)?)\s*(?:分鐘|分(?!組|別|數|配|析|鐘)|min)/gi
  for(let part of parts)for(let [,name,n] of timeText(part).matchAll(re)){
   let i=['暖身','示範','實作','互評','出口題'].indexOf(name==='師生核對'?'互評':name)
   if(Number(n)!==planM[i])throw Error(name+'的文字與時程不符，請改成 '+planM[i]+' 分或刪除重複時數。')
@@ -638,8 +649,9 @@ function validateTimes(parts){
 }
 
 
-function arrayUnit(r=row()){if(/排序|搜尋|搜索|sort|search|迴圈|函式|字典|集合|遞迴/i.test(r.unit)&&!/最大值|maximum/i.test(r.unit))return false;return /陣列|串列|最大值|列表|array|\blist\b|maximum/i.test(r.unit)}
+function arrayUnit(r=row()){if(scratch(r))return false;if(/排序|搜尋|搜索|sort|search|迴圈|函式|字典|集合|遞迴/i.test(r.unit)&&!/最大值|maximum/i.test(r.unit))return false;return /陣列|串列|最大值|列表|array|\blist\b|maximum/i.test(r.unit)}
 function otherLab(){
+ if(scratch()&&!row().unit.includes('迴圈'))return '<p class="rule">Scratch 課程。以下程式碼為跨語言延伸教材，不附入本課。</p>'
  if(arrayUnit())return ''
  let t=['迴圈','函式'].find(x=>row().unit.includes(x))
  if(!t)return '<div class="alert">本堂沒有對應實驗。可以自由試題，無法附加到此課。</div>'
@@ -684,8 +696,12 @@ function timeText(text){
 function punctuate(s){return /[。！？?!；.]$/.test(s)?s:s+'。'}
 
 
-function currentClaims(s){return s.normalize('NFKC').replace(/(?:是否|有沒有|是不是|能否確認)(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交了)|(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業)了?嗎/g,'').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
+function currentClaims(s){return s.normalize('NFKC').replace(/(?:下次|下一次|下回|下堂|未來|下週)(?:的)?(?:目標|希望|力拚|挑戰|爭取|期望)[為是達到提高至能拿考取:\s]*\d+(?:\.\d+)?\s*分/g,'目標').replace(/(?:是否|有沒有|是不是|能否確認)(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交了)|(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業)了?嗎/g,'').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
 function topic(s){
+ if(scratch()){
+ if(s.includes('迴圈'))return ['在 Scratch 將 x 設為 0，重複 4 次，每次把 x 改變 10。','把移動積木誤放在重複積木外，只會移動一次。比較最後位置 10 與 40。','基礎組逐次記錄 x，進階組改成向左。出口題：從 x 為 0 開始，重複 3 次，每次改變 −10，最後在哪裡？答案是 −30。']
+ return ['用 Scratch 綠旗事件啟動，先設定角色的起始位置再執行作品。','若少了初始設定，第二次啟動可能會沿用上次的位置。','先記錄兩次按綠旗的結果。出口題：如何讓每次起點相同？答案是綠旗下方先放定位積木，再接後續動作。']
+ }
  if(/二分搜|二元搜|binary search/i.test(s))return ['用已排序的 [2,4,7,9,12] 搜尋 9，畫出左右指標與中點。','若只令左界等於中點，剩兩個元素時區間可能不縮小。每次排除已檢查的中點。','基礎組使用閉區間逐步記錄邊界，進階組測空陣列與不存在的值。出口題：用索引 0 至 4 搜尋 8，中點值 7 後如何更新？答案是左界設為 3，再遇 9 時右界設為 2，左界大於右界即停止，找不到 8。']
  if(jsClass()&&s.includes('函式'))return ['比較 function double(x){ console.log(x*2) } 和明確回傳 x*2 的寫法。','顯示數字不代表回傳數字。未指定 return 時得到 undefined，與 1 相加是 NaN。','基礎組改寫為 return x*2，進階組驗證巢狀呼叫。出口題：double(4)+1 在修正前後分別得到什麼？答案為 NaN 和 9。']
  if(jsClass()&&s.includes('迴圈'))return ['用 for (let i=1;i<4;i++) 將 i 累加。','條件若寫成小於等於 4 就會多加一次。','基礎組追蹤 1、3、6，進階組改用倒數。出口題：把條件改為 i<=4 會得到多少？答案是 10。']
