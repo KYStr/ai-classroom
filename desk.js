@@ -40,7 +40,7 @@ async function save(action,refresh=true){
 }
 function change(r){r.approved=false;r.done=false;delete r.hook}
 function go(i){if(page===i)render();else location.hash=i}
-function pick(id){dbPage=0;trial=false;cur=id;lab=0;query='';fil='全部'}
+function pick(id,preserve=false){if(!preserve||S.rows.find(x=>x.id===id)?.group!==row()?.group){dbPage=0;query='';fil='全部'}trial=false;cur=id;lab=0}
 function render(){
  let r=row(),g=group(),i=page=/^#[0-7]$/.test(location.hash)?Number(location.hash[1]):0
  const groups=unique(S.rows.map(x=>x.group))
@@ -96,7 +96,7 @@ function commit(){
  for(let k of 'group student alias day unit mode level proof next stop brain'.split(' '))r[k]=val(k)
  if(r.mode==='線上')r.brain='';if(r.complete)r.stop=''
  if(!$('score').validity.valid)throw Error('成績最多一位小數')
- if(editing&&JSON.stringify(flat(r))===JSON.stringify(flat(editing))){modal.close();toast('未更動欄位，已保留原稿與審核狀態');return}if(editing&&(editing.student!==r.student||editing.group!==r.group))throw Error('既有紀錄不允許改派學生或跨班，請新增紀錄。');let rows=[r,...S.rows.filter(x=>x!==editing)];validateAll(rows);if(editing){remember(editing,true);r.history=editing.history;r.tests=r.unit===editing.unit&&roundOf(r)===roundOf(editing)&&r.lesson===editing.lesson?editing.tests:'';if(r.tests)r.lab=editing.lab}S.rows=rows;pick(r.id);return save('已儲存課堂紀錄')
+ if(editing&&JSON.stringify(flat(r))===JSON.stringify(flat(editing))){modal.close();toast('未更動欄位，已保留原稿與審核狀態');return}if(editing&&(editing.student!==r.student||editing.group!==r.group))throw Error('既有紀錄不允許改派學生或跨班，請新增紀錄。');let rows=[r,...S.rows.filter(x=>x!==editing)];validateAll(rows);if(editing){remember(editing,true);r.history=editing.history;r.tests=r.unit===editing.unit&&roundOf(r)===roundOf(editing)&&r.lesson===editing.lesson?editing.tests:'';if(r.tests)r.lab=editing.lab}S.rows=rows;pick(r.id,!!editing);return save('已儲存課堂紀錄')
 }
 const csvHead='課堂紀錄,學生代碼,班級,上課日期,單元,成績,追蹤狀態,形式,節次,驗收證據,下一步,聯絡欄,識別碼,級別,進度,停留章節,動腦觀察,評量回合'.split(',')
 function flat(x){return [x.alias+' · '+x.unit,x.student,x.group,x.day,x.unit,x.score??'',statusOf(x),x.mode,'L'+x.lesson,x.proof,x.next,'',x.id,x.level,x.complete?'已完成':'未完成',x.stop,x.brain,roundOf(x)]}
@@ -226,7 +226,7 @@ function schedule(){
  planM=phases.map((_,i)=>+val('min'+i));let total=planM.reduce((a,b)=>a+b,0),ok=total===120&&planM.every(n=>n>0&&Number.isInteger(n)),t=1140,time=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
  $('schedule').innerHTML=ok?`<div class="rule">${phases.map((x,i)=>time(t)+'–'+time(t+=planM[i])+' '+phaseName(x)).join('　')}</div>`:`<div class="alert">${planM.map((v,i)=>v>0&&Number.isInteger(v)?'':phases[i]+' 應為正整數。').join('')}${total===120?'':'目前 '+total+' 分，請調到 120 分鐘。'}</div>`;return ok}
 function planText(){return brief()+'\n全程 120 分鐘。零分是有效成績，缺交另列。\n'+timing()+'\n'+unique(unit().map(x=>x.tests).filter(Boolean)).join('\n')+(refs()?'\n\n## 引用講義\n'+refs():'')}
-async function putPlan(parts,ok=false){if(ok)validateTimes(parts);if(ok&&(/(?:總時數|總計|教學時數|共)\s*[：:]?\s*(?!120\s*分)\d+\s*分/.test(parts[2])||/分數\s*>\s*0(?!\d)/.test(parts[2])))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');let prev=currentPlan()?.ok?currentPlan():temp('plan')||S.plans[courseKey()];if(prev&&prev.parts.every(x=>x.length>=12)&&prev.times.every(n=>n>0)&&prev.times.reduce((a,b)=>a+b,0)===120)temp('previous',prev);S.plans[courseKey()]={parts,times:planM,ok,key:sign()};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
+async function putPlan(parts,ok=false){if(!schedule())throw Error('請先修正時程');if(ok)validateTimes(parts);if(ok&&/分數\s*>\s*0(?!\d)/.test(parts[2].normalize('NFKC')))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');let prev=currentPlan()?.ok?currentPlan():temp('plan')||S.plans[courseKey()];if(prev&&prev.parts.every(x=>x.length>=12)&&prev.times.every(n=>n>0)&&prev.times.reduce((a,b)=>a+b,0)===120)temp('previous',prev);S.plans[courseKey()]={parts,times:planM,ok,key:sign()};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
 function plan(){
  let x=row(),special=lessons[x.unit];if(special)return putPlan([workshop()+special[0]+' 先做「'+x.next+'」。',special[1]+(stats(unit()).miss?' 缺交者先確認先前作品。':''),special[2].replace('進階組',unit().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')])
  let arr=x.unit.includes('陣列')
@@ -278,8 +278,8 @@ async function action(k,id){
  case 'top':window.scrollTo(0,0);break
  case 'retest':case 'edit':case 'new':case 'next':editor(x,k);break
  case 'commit':return commit()
- case 'choose':modal.close();pick(id);go(x.draft?5:1);break
- case 'select':pick(id);render();document.querySelector('#screen .pair')?.scrollIntoView();break
+ case 'choose':modal.close();pick(id,true);go(x.draft?5:1);break
+ case 'select':cur=id;trial=false;render();document.querySelector('#screen .pair')?.scrollIntoView();break
  case 'moreNotes':hitLimit=notes.length;hits();break
  case 'tag':if(citations().includes(id))citations().splice(citations().indexOf(id),1);else if(citations().length<5)citations().push(id);else throw Error('每份教案最多五則引用');await save('更新引用',false);hits();break
  case 'compare':{let orig=role;let html=['家長','學生'].map(k=>{role=k;return `<section><h3>${k}版</h3><p class="wrap">${esc(workingDraft(r))}</p>${check(workingDraft(r))}</section>`}).join('');role=orig;pop('受眾與依據',`<div class="pair">${html}</div><p>${esc(source(r))}</p>`);break}
@@ -288,7 +288,7 @@ async function action(k,id){
  case 'bad':setDraft(val('draft')+' 這次拿到 987 分。');break
  case 'copy':return copy(val('draft'))
  case 'prompt':return copy('依以下紀錄，替'+role+'寫120字內課後回饋，保留單元與未完成章節，不編造分數。\n'+source(r))
- case 'draft':if(!val('draft'))throw Error('請先寫回饋');remember(r);change(r);r.audience=role;r[role]=r.draft=val('draft');await save('已送內部審核');go(5);break
+ case 'draft':if(r.draft&&r.audience===role&&r.draft.trim()===val('draft')){go(5);toast('相同稿件，保留原審核和結案狀態');break}if(!val('draft'))throw Error('請先寫回饋');remember(r);change(r);r.audience=role;r[role]=r.draft=val('draft');await save('已送內部審核');go(5);break
  case 'reject':change(r);return save('已撤回')
  case 'approve':if(unmatched(r,r.draft).length){pop('逐句核對新增內容',`<p>下列語句不同於模板，請先核對原始紀錄。</p><p>${esc(source(r))}</p>${unmatched(r,r.draft).map(t=>`<label class="row"><input type="checkbox" class="evidence" style="width:auto">${esc(t)}</label>`).join('')}${btn('verified','已核對每句，核准','')}`);break}
  case 'verified':if(document.querySelector('.evidence:not(:checked)'))throw Error('請逐句確認');if(warn(r).length)throw Error(warn(r).join('、'));r.approved=new Date().toISOString();return save('已核准')
@@ -338,7 +338,7 @@ document.addEventListener('click',async e=>{
 })
 document.addEventListener('change',async e=>{
  let {id,value,files}=e.target
- if(id==='class'||id==='record'){pick(id==='class'?S.rows.find(x=>x.group===value).id:value);render();$(id)?.focus({preventScroll:true})}
+ if(id==='class'||id==='record'){pick(id==='class'?S.rows.find(x=>x.group===value).id:value,id==='record');render();$(id)?.focus({preventScroll:true})}
  if(id==='role'){role=value;render();$('role').focus({preventScroll:true})}
  if(id==='fil'){dbPage=0;fil=value;filter()}
  if(id==='view'){dbPage=0;mode=value;filter()}
@@ -346,7 +346,7 @@ document.addEventListener('change',async e=>{
 })
 document.addEventListener('input',e=>{
  let {id,value}=e.target
- if(id==='val'||id==='variant'){extraResult='';extraKey='';$('exp').textContent='輸入已變更，請重新執行測試。'}
+ if(id==='val'||id==='variant'){temp('practice-'+row().id+'-'+problem,{n:val('val'),variant:val('variant')});extraResult='';extraKey='';$('exp').textContent='輸入已變更，請重新執行測試。'}
  if(id==='q'){dbPage=0;query=value;filter()}
  if(id==='find'){hitLimit=6;hits()}
  if(id==='draft'){cacheDraft(value);$('check').innerHTML=check(value)}
@@ -388,7 +388,7 @@ const lessons={
 迴圈:['在紙上先寫出 range(1,4) 每一輪的 i 和累積值，接著用程式相加。','錯把終點也算進去會得到 10。用 range(1,1) 測試，應執行零次。','基礎組核對 1+2+3=6，進階組試負步長。出口題 range(4,1,-1) 的總和？答案 4+3+2=9。'],
 函式:['把 double(4) 的結果交給下一行加 1，分別試 print 與 return。','只印出 8 並未把數字交回呼叫者。Python 回傳 None 後再加 1 會產生 TypeError。','基礎組改成 return x*2，進階組巢狀呼叫。出口題 double(double(3))+1 的結果？答案 13。']}
 let extraResult='',problem,extraKey=''
-function exercise(id){problem=id;extraResult='';extraKey='';pop(id+' · 單步追蹤',`<p>${id==='迴圈'?'預測 range(1,n) 每一輪的 i 和累積值。':'比較 double(n) 的 print 與 return，下一行加 1 會得到什麼？'}</p>${field('val','輸入整數 1–20',4,'number')+select('variant','版本',id==='迴圈'?['包含終點','排除終點']:['print','return'])+btn('execute','執行測試','')}<div id="exp"></div>${btn('attachExtra','附到紀錄並重新審核')}`)}
+function exercise(id){problem=id;extraResult='';extraKey='';let prev=temp('practice-'+row().id+'-'+problem);pop(id+' · 單步追蹤',`<p>${id==='迴圈'?'預測 range(1,n) 每一輪的 i 和累積值。':'比較 double(n) 的 print 與 return，下一行加 1 會得到什麼？'}</p>${field('val','輸入整數 1–20',prev?.n??4,'number')+select('variant','版本',id==='迴圈'?['包含終點','排除終點']:['print','return'],prev?.variant)+btn('execute','執行測試','')}<div id="exp"></div>${btn('attachExtra','附到紀錄並重新審核')}`)}
 function exerciseExercise(){
  extraResult=''
  let n=+val('val'),fix=$('variant').selectedIndex,loop=problem==='迴圈'
@@ -534,11 +534,11 @@ window.addEventListener('storage',e=>{if(!local&&e.key===storeKey)toast('其他�
 function validateTimes(parts){
  const total=/(?:總(?:教學|課程|上課)?(?:時數|時長|時間|長度|計|共|共計)|合(?:計|共)|加總|全(?:程|課|堂)|共計?|課程(?:長度|時數|時間)|教學時數|時長|時數|整堂課|預計用時|預計耗時|總長|共需|共用|總計需時|一共|總和|本節課|本堂課|課長|耗時|總課時)[約為是需共計:\s]*(\d+(?:\.\d+)?)\s*(小時|分鐘|分(?!數|組|別|配|析)|minutes?|mins?|hours?|hrs?)/gi
  for(let part of parts){
- let normalized=part.normalize('NFKC').replaceAll('兩小時','2小時').replaceAll('二小時','2小時').replace(/[*_]/g,'')
+ let normalized=timeText(part)
  for(let [,amount,u] of normalized.matchAll(total))if(Number(amount)*(/^(?:小時|h)/i.test(u)?60:1)!==120)throw Error('文稿中的總時數與課表不符，請刪除重複的時數或改成 120 分鐘。')
  }
- let re=/(暖身|示範|實作|互評|師生核對|出口題)\s*[（(:：]?\s*(\d+)\s*分/g
- for(let part of parts)for(let [,name,n] of part.matchAll(re)){
+ let re=/(暖身|示範|實作|互評|師生核對|出口題)[\s(:約為共計用時需安排]*([0-9]+(?:\.\d+)?)\s*(?:分鐘|分(?!組|別|數|配)|min)/gi
+ for(let part of parts)for(let [,name,n] of timeText(part).matchAll(re)){
   let i=['暖身','示範','實作','互評','出口題'].indexOf(name==='師生核對'?'互評':name)
   if(Number(n)!==planM[i])throw Error(name+'的文字與時程不符，請改成 '+planM[i]+' 分或刪除重複時數。')
  }
@@ -573,5 +573,16 @@ function workshop(){
  let hook=n.note.split(/[。！？]/).find(x=>x.trim())||n.deck
  return `${i?'延伸':'暖身'}轉用《${n.deck}》${n.id} 的方法「${hook}」。請用一頁呈現${row().unit}的輸入與結果，遮住標題後讓${unit().length===1?'老師':'同伴'}用一句話說出重點，再依回述修正。`
  }).join('\n')+(cited.length?'\n':'')
+}
+
+
+function timeText(text){
+ return text.normalize('NFKC').replace(/[*_]/g,'').replace(/[零〇一二兩三四五六七八九十百]+(?=\s*(?:分|小時))/g,s=>{
+ let n=0,v=0,d='零一二三四五六七八九'
+ for(let c of s.replaceAll('兩','二').replaceAll('〇','零')){
+  if(c==='百'||c==='十'){n+=(v||1)*(c==='百'?100:10);v=0}else v=v*10+d.indexOf(c)
+ }
+ return String(n+v)
+ })
 }
 
