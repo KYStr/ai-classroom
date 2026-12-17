@@ -15,7 +15,7 @@ function poster(i,edit={},ratio=1.25){
  <div style="position:absolute;top:100px;left:56px;right:56px;border-bottom:2px solid"></div>
  ${edit.steps?stepsArt(edit.steps,land,im,top,fg,bg):` <img alt="" src="art${img}.png" style="position:absolute;object-fit:cover;left:${land?590:(1080-im)/2}px;top:${land?120:top}px;width:${land?440:im}px;height:${land?440:im}px;border-radius:${style===0?'50%':style===1?'60px':'50% 50% 36px 36px'}">`}
  <div style="position:absolute;left:56px;top:${land?147:style===1?top+im+31:136}px;width:${wid}px;font-size:${sz}px;letter-spacing:-2px">${esc(t)}</div>
- <div style="position:absolute;left:56px;top:${land?355:style===2?277:H-215}px;width:${land?480:952}px;font-size:${land?28:38}px;line-height:1.42">${esc(d)}</div>
+ <div style="position:absolute;left:56px;top:${land?355:style===2?277:H-215}px;width:${land?480:952}px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:${d.includes("\n")?(land?23:29):land?28:38}px;line-height:${d.includes("\n")?1.19:1.42}">${esc(d)}</div>
  <div style="position:absolute;bottom:${land?37:39}px;left:56px;background:${fg};color:${bg};padding:14px 29px;border-radius:45px;font-size:${land?24:31}px">${esc(b)}</div>
  ${!land?'<div style="position:absolute;bottom:43px;right:50px;font:bold 57px Arial">↗</div>':''}</article>`
 }
