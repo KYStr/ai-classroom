@@ -15,7 +15,7 @@ function escGroupNotice(){
  return '<p class="rule">混合教材班 · 本頁只計 '+lessonLanguage()+' 組 '+unit().length+' 人。'+unique(other.map(x=>lessonLanguage(x))).map(l=>l+' 組 '+other.filter(x=>lessonLanguage(x)===l).length+' 人').join('、')+' 另行統計與備課，請從目前課堂切換。</p>'
 }
 function brief(){let a=stats(unit()),open=actionable(),low=open.filter(x=>x.score!==null&&x.score<S.limit);return `${row().unit}單元共 ${unit().length} 人。有效成績 ${a.n} 筆，總分 ${a.sum}，${a.n?'平均 '+a.avg:'尚無實繳，無法計算平均'}。缺交 ${a.miss} 人，低於 ${S.limit} 分 ${a.low} 人。${open.length<unit().length?'統計保留歷史，已結案或已有重測者不另派任務。':''}${open.some(x=>x.score===null)?'請先核對缺交原因。':''}${!open.length?'本回合無待派任務。':low.length?'補練任務：'+unique(low.map(x=>assignment(x))).join('、')+'。':!open.some(x=>x.score!==null)?'先取得作品，再評估練習需求。':open.some(x=>x.score!==null&&!x.complete)?'先補完作品，再核對達標情形。':a.miss?'僅已繳且達標者可安排延伸任務。':'請安排進階挑戰。'}`}
-function feedback(r){if(role==='學生')return `這堂「${r.unit}」${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。你目前的紀錄是「${r.proof}」${r.score===null?'請先補交作品，再一起核對結果。':'練習得分 '+r.score+' 分。'}\n下次挑戰：${punctuate(assignment(r))}\n自我檢核：${selfCheck(r)}${r.tests?'\n教師示範：'+r.tests:''}`;return `${role==='家長'?'家長您好，這堂':'這堂'}「${r.unit}」課程${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。${punctuate(r.proof)}${r.score===null?'這次作業尚未繳交，待收到作品後再評估。':'本次練習為 '+r.score+' 分。'}${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''}\n${role==='家長'?'在家可以請孩子試試看':'下次請你試試看'}：${punctuate(assignment(r))}${r.tests?'\n教師示範（非學生成績）：'+r.tests.replace(/ 自訂測試.*$/,'').replace(/^教師測試：/,''):''}`}
+function feedback(r){if(role==='學生')return `這堂「${r.unit}」${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。你目前的紀錄是「${r.proof}」${r.score===null?'請先補交作品，再一起核對結果。':'練習得分 '+r.score+' 分。'}\n下次挑戰：${punctuate(assignment(r))}\n自我檢核：${selfCheck(r)}${r.tests?'\n教師示範：'+r.tests:''}`;return `${role==='家長'?'家長您好，這堂':'這堂'}「${r.unit}」課程${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。${punctuate(r.proof)}${r.score===null?'這次作業尚未繳交，待收到作品後再評估。':'本次練習為 '+r.score+' 分。'}${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''}\n${role==='家長'?'在家可以請孩子試試看':'下次請你試試看'}：${punctuate(assignment(r))}${r.tests?'\n教師示範（非學生成績）：'+r.tests.replace(/ 自訂測試.*$/,'').replace(/^教師測試：/,'').replace(/\[([^\]]{48,})\]/g,(_,s)=>'一組含 '+s.split(',').length+' 項的測資'):''}`}
 function practiceText(s){
  s=s.replace(/\d+(?:\.\d+)?\s*分(?=成|為|作)/g,'分')
  s=s.replace(/\b[a-zA-Z_][\w.]*\s*\([-+\w.,\s\[\]'"]*\)/g,'練習運算式')
@@ -31,9 +31,9 @@ function practiceText(s){
 function warn(r,d=r.draft,who=d===r.draft?r.audience:role){
  let a=[];if(!r.complete&&!r.stop)a.push('未完成需要填寫停留章節');if(!r.proof||!r.next)a.push('缺少驗收證據或下一步');if(mapped(r).includes('超出'))a.push('請修正總節次');if(r.mode==='實體'&&!r.brain)a.push('實體課缺少動腦紀錄')
  if(!d?.trim())a.push('尚未建立回饋');else{
- let original=d;d=currentClaims(d)
+ let original=d;d=currentClaims(d).replace(/二分(?:搜|查|法)|三分(?:搜|法)/g,'演算法').replace(/(?:練習|測試|比較|分析|練習題)\s*[A-F]\s*(?:[\/與和、及或]|組|班|卷|題|區|欄)/gi,'練習項目')
  if(r.score===null&&unmatched(r,original,who).some(x=>currentClaims(x).split(/[，,；;]/).some(t=>/(?:成績|分數|得分|評級|評等|等第|分數|評量結果|測驗結果|考試結果|考得|測驗表現|考試表現|測驗成績|考試成績)/.test(t)&&!/(?:尚|無|沒有|還沒|未知|待|暫不|不能|不會|未|確認|下次|下回|未來|希望|期待|請|目標|如果|若|是否|嗎|不代表|不計)/.test(t))))a.push('缺交沒有成績依據，請移除本次成績評語或先更新紀錄')
- if(r.score===null&&unmatched(r,original,who).some(x=>!/(?:上次|上回|上週|上一堂|前次|前一堂|之前的作業|上堂|先前的作業)/.test(x)&&/(?:成績(?:為|是|評|屬|達|有)|評等|評第|等第|評價為|評量為|評量是|測驗為|評定為|評為|交了|繳了|交過|繳過|交完|繳完|繳出|交出來|交上來|交妥|寄出|寄給|傳給|交回|批改|批閱|已閱|已改|改完|審閱|評閱|評完|打分|給分|已經評分|已評分|已完成評量|已登記|上繳|交付|繳回|上交|上傳|提交|寄達|送達|繳交|補交|交件|收件|交來|交上|補繳|補齊|交給|收到|收下|收妥|收到了|已收|收悉|查收|簽收|傳來|送出|遞交|分數為|拿到|獲得|得分為)/.test(x)&&!/(?:尚未|沒有|還沒|未曾|仍未|未交|請|下次|下回|記得|等待|待收到|若|如果|建議|提醒|可以|尚待|需要|之後|之前|再次確認|未收到|未繳交|未提交|未上傳|未補交|未收)/.test(x)))a.push('缺交期間的新增收件或評量敘述需有紀錄依據。若已收到作品，請先更新課堂紀錄。')
+ if(r.score===null&&unmatched(r,original,who).some(x=>!/(?:上次|上回|上週|上一堂|前次|前一堂|之前的作業|上堂|先前的作業)/.test(x)&&/(?:成績(?:為|是|評|屬|達|有)|評等|評第|等第|評價為|評量為|評量是|測驗為|評定為|評為|交了|繳了|交過|繳過|交完|繳完|繳出|交出來|交上來|交妥|寄出|寄給|傳給|交回|全對|全錯|全答對|全答錯|均正確|都正確|全部正確|全數正確|全部答對|完全正確|無誤|零錯誤|沒有錯誤|批改|批閱|已閱|已改|改完|審閱|評閱|評完|打分|給分|已經評分|已評分|已完成評量|已登記|上繳|交付|繳回|上交|上傳|提交|寄達|送達|繳交|補交|交件|收件|交來|交上|補繳|補齊|交給|收到|收下|收妥|收到了|已收|收悉|查收|簽收|傳來|送出|遞交|分數為|拿到|獲得|得分為)/.test(x)&&!/(?:尚未|沒有|還沒|未曾|仍未|未交|請|下次|下回|記得|等待|待收到|若|如果|建議|提醒|可以|尚待|需要|之後|之前|再次確認|未收到|未繳交|未提交|未上傳|未補交|未收)/.test(x)))a.push('缺交期間的新增收件或評量敘述需有紀錄依據。若已收到作品，請先更新課堂紀錄。')
  if(/[零壹貳參肆伍陸柒捌玖拾佰兩]+(?:點[零壹貳參肆伍陸柒捌玖]+)?分(?!鐘|內|後|成|為|組)/.test(d))a.push('請將大寫成績改為可核對的數字')
  if(r.score===null&&/(?:已經?|全部|都|早就)(?:補齊|交齊|繳清|補完作業|補上作業)|(?:作業|作品|練習)(?:我|我們|老師|助教|導師|這邊)?(?:收到|收齊|收下|收訖|收妥)(?:了|啦|囉|[。！]|$)/.test(d))a.push('收件說明與缺交狀態不符')
  if(/(?:拿到|拿了|得到|取得|獲得|評為|成績|等第|評級|本次|這次|得了|考了|評量|測驗|作業|作品|練習|考試)\s*(?:為|是|達到|[:：])?\s*(?:[A-F][+-]?(?![a-z0-9])|[甲乙丙丁優特]等|優良|優秀|優等|特優|[優良可差甲乙丙丁戊](?=[。！!，,\s]|$)|[A-F]級)/i.test(d))a.push('無等第換算依據，請改用原始成績')
@@ -46,7 +46,7 @@ function warn(r,d=r.draft,who=d===r.draft?r.audience:role){
  if(/(?:分數|成績|得分|拿到|考了|得了|考到|總分|獲得)[為是約有:\s]*[零〇一二三四五六七八九十百兩]+(?:點[零〇一二三四五六七八九]+)?(?=[，。！？,!?；;\n]|$)/.test(d))a.push('請將文字成績改為阿拉伯數字以核對評量。')
  if(r.score===null&&/(?:作業|作品|練習|測驗|這次|本次|評量|拿到|得了|獲得|成績|分數|得分|考了|考試|記為|計為|算作)[的得成績分數評為是記計算有了共得:\s]*[零〇一二三四五六七八九十百兩]+分(?!成|為|作|鐘|內|後|前|組|之|配|類|析|半)/.test(d))a.push('缺交不能推定分數，請核對文字成績')
  if(r.score===null&&/\d+\s*分(?!成|為|作|鐘|內|後|前|半|以內|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|(?:已經?|確實|早就|早已|順利|成功)收(?:到|下|齊|訖)(?:了)?(?:你|您|孩子|同學|這次|本次|今天|的|這份|本週|所有)*(?:作業|作品|練習)|(?:作業|作品)(?:早就|早已|早|已經?|都|也|有)*(?:交給|交予|傳給|寄給|送給|繳給)(?:老師|我|助教)了|(?<![沒未不哪是])(?:有|確實有|的確有|準時有|早就|早已|都有|確有|確實|已經有)(?:按時|如期|準時)?(?:繳|交件|交過|交出|交回|提交|上傳|補交|交(?!叉|換|流|易|通|互))|(?:作品|作業|練習)(?:已|都|早|有)*(?:繳畢|交畢|交妥|送達|交上去|交上來|上傳完|繳交完|交到老師)|交齊|繳齊|已(?:經)?(?:送達|傳送|寄出|送出|繳回|交回|傳給)|(?:已經?|有)?(?:把|將)?(?:作業|作品)(?:傳|寄|送|交|上傳)(?:給|到|過來)|(?:如期|按時|準時|如實|順利|成功|確實|全數|全部)(?:繳交|提交|上傳|交回|交件)|(?:沒有|並未|不是|並非|未曾|無)缺交|(?:交|繳)(?:清|完|妥|好了|出去了)|交了作業|繳了作業|(?:繳交|提交|上傳|補交|補繳|交作業|交件|交|繳)(?:已)?(?:完成|完畢|成功|完了|好了|妥了|清了|出來了|了(?!嗎))|(?:作業|作品)(?:都|也|已經|有)?(?:交上來|繳上來|交出|交回|上傳了)|(?:作業|作品)(?:已經?)?收到|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
- let nums=s=>s.normalize('NFKC').match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d.split(/([。！？\n])/).map(s=>/建議|下次|挑戰|請|可以|試著|在家|不妨/.test(s)?practiceText(s).replace(/\d+(?:\.\d+)?\s*(?:分鐘|分內|分後|分半|分以內|小時|秒鐘|秒|次|組|題|天|週)/g,'').replace(/[\[［][\s\d,，+−.–-]*[\]］]/g,'').replace(/(?:輸入|測試|試試|嘗試|代入|換成|改成|例子|範例)\s*[:：]?\s*[−-]?\d+(?:\.\d+)?/g,''):s).join(' ')).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
+ let nums=s=>s.normalize('NFKC').match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d.split(/([。！？\n])/).map(s=>/建議|下次|挑戰|請|可以|試著|在家|不妨/.test(s)?practiceText(s).replace(/\d+(?:\.\d+)?\s*(?:分鐘|分內|分後|分半|分以內|小時|秒鐘|秒|次|組|題|天|週)/g,'').replace(/[\[［][\s\d,，+−.–-]*[\]］]/g,'').replace(/(?:輸入|測試|試試|嘗試|代入|換成|改成|例子|範例)\s*[:：]?\s*[−-]?\d+(?:\.\d+)?/g,''):s).join(' ')).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)+' '+(r.lab?.input?r.lab.input.split(/[,，]/).length:'')).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
  let scores=Array.from(d.normalize('NFKC').matchAll(/(-?\d+(?:\.\d+)?)\s*分(?!成|為|作|鐘|內|後|前|半|以內|組|配|類|為|之|別|頁|析|割|解|工|段)/g),m=>Number(m[1]))
  for(let m of d.normalize('NFKC').matchAll(/(?:成績|分數|得分|拿到|考到|考了|獲得|評量結果|測驗結果)[\s:為是約有共計達到得了]*(-?\d+(?:\.\d+)?)(?![\d.]|\s*(?:分鐘|組|題|次|個|小時|秒|項|筆))/g))scores.push(Number(m[1]))
  if(/(?:得了|得分|拿到|考了|成績|評分|獲得|答對|測驗)[約是為:\s]*(\d+(?:\.\d+)?)\s*(?:\/\s*\d+|%)/.test(d))a.push('比例或分項分數無法直接對照百分制，請核對後改寫成正式成績')
@@ -552,13 +552,20 @@ function lessonLanguage(r=row()){
 }
 function jsClass(r=row()){return /javascript|\bjs\b/i.test(r.unit+' '+mapped(r))}
 function planKey(){let legacy=courseKey(),lang=lessonLanguage(),key=legacy+'@'+lang;return !S.plans[key]&&S.plans[legacy]?.language===lang?legacy:key}
-function exercise(id){problem=id;if(scratch()&&id==='迴圈')return blockExercise();extraResult='';extraKey='';let prev=temp('practice-'+row().id+'-'+problem);pop((jsClass()?'JavaScript':'Python')+' · '+id+' · 單步追蹤',`<p class="rule">依課堂開啟，獨立於最大值實驗的語言選項。</p><p>${id==='迴圈'?jsClass()?'預測 for (let i=1; i&lt;n; i++) 每輪的累積值。':'預測 range(1,n) 每一輪的 i 和累積值。':jsClass()?'比較 console.log 與 return，結果加 1 會得到什麼？':'比較 double(n) 的 print 與 return，下一行加 1 會得到什麼？'}</p>${field('val','輸入整數 1–20',prev?.n??4,'number')+select('variant','版本',id==='迴圈'?['包含終點','排除終點']:[jsClass()?'console.log':'print','return'],prev?.variant)+btn('execute','執行測試','')}<div id="exp"></div>${!scratch()&&row().unit.includes(problem)?btn('attachExtra','附到紀錄並重新審核'):'<p class="rule">這是跨單元練習，切換到對應的課堂才能附入。</p>'}`)}
+function exercise(id){problem=id;
+ if(id==='字典'){extraResult=extraKey='';let prev=temp('practice-'+row().id+'-'+id);pop(lessonLanguage()+' · 字典查詢','<p>甲對應 80、乙對應 0。請預測查詢丙和乙的結果，觀察零值與缺鍵的差異。</p>'+select('val','查詢鍵',['甲','乙','丙'],prev?.n||'丙')+select('variant','取值方式',['保留零值，缺鍵用 −1','把零也當缺值'],prev?.variant)+btn('execute','執行測試','')+'<div id="exp"></div>'+btn('attachExtra','附到紀錄並重新審核'));return}
+ if(scratch()&&id==='迴圈')return blockExercise();extraResult='';extraKey='';let prev=temp('practice-'+row().id+'-'+problem);pop((jsClass()?'JavaScript':'Python')+' · '+id+' · 單步追蹤',`<p class="rule">依課堂開啟，獨立於最大值實驗的語言選項。</p><p>${id==='迴圈'?jsClass()?'預測 for (let i=1; i&lt;n; i++) 每輪的累積值。':'預測 range(1,n) 每一輪的 i 和累積值。':jsClass()?'比較 console.log 與 return，結果加 1 會得到什麼？':'比較 double(n) 的 print 與 return，下一行加 1 會得到什麼？'}</p>${field('val','輸入整數 1–20',prev?.n??4,'number')+select('variant','版本',id==='迴圈'?['包含終點','排除終點']:[jsClass()?'console.log':'print','return'],prev?.variant)+btn('execute','執行測試','')}<div id="exp"></div>${!scratch()&&row().unit.includes(problem)?btn('attachExtra','附到紀錄並重新審核'):'<p class="rule">這是跨單元練習，切換到對應的課堂才能附入。</p>'}`)}
 function blockExercise(){
  extraResult='';extraKey=''
  pop('Scratch · 迴圈積木',`<p>將角色的 x 設為 0。重複指定次數，每次把 x 改變 10。先預測角色的最後位置。</p>${field('val','重複次數 1–20',4,'number')+select('variant','移動方向',['向右 10','向左 10'],'向右 10')+btn('execute','執行測試','')}<div id="exp"></div>${row().unit.includes('迴圈')?btn('attachExtra','附到紀錄並重新審核'):''}`)
 }
 function exerciseExercise(){
  extraResult=''
+ if(problem==='字典'){
+ let entries=new Map([['甲',80],['乙',0]]),key=val('val'),bad=$('variant').selectedIndex,lookup=k=>bad?(entries.get(k)||-1):(entries.get(k)??-1)
+ extraKey=JSON.stringify([row().id,problem,key,val('variant')])
+ extraResult=`教師測試：${lessonLanguage()} 字典，查詢${key}得到 ${lookup(key)}。乙的值是 0，丙缺鍵才用 −1。${bad?'錯誤示範把乙的零值當成缺值。':'保留零值，三例均符合預期。'}`
+ $('exp').innerHTML=table(['鍵','存在','實際','預期'],['甲','乙','丙'].map(k=>[k,entries.has(k)?'是':'否',lookup(k),entries.get(k)??-1]))+'<p>'+esc(extraResult)+'</p>';return}
  let n=+val('val'),fix=$('variant').selectedIndex,loop=problem==='迴圈'
  if(!Number.isInteger(n)||n<1||n>20)throw Error('請輸入 1 至 20')
  if(loop&&scratch()){
@@ -615,7 +622,7 @@ function artCount(){
  $('artCount').textContent=a.map(([t,k,n])=>t+' '+graphemes(val(k)).length+'/'+n).join('　')+(invalidBreaks?'　說明最多三行。':bad?'　僅預覽可容納的字數。請填滿三欄並刪減超出文字再輸出。':'')
  return !bad
 }
-function validateArt(){if(!artCount())throw Error('請先修正字數')}
+function validateArt(){if(!artCount())throw Error(val('body').split('\n').length>3?'說明最多三行，請刪除多餘換行。':'請先修正字數')}
 
 function retestSummary(){
  let r=row(),n=roundOf(r)
@@ -749,6 +756,7 @@ function validateTimes(parts){
 
 function arrayUnit(r=row()){if(scratch(r)||aggregateKind(r.unit))return false;if(/排序|搜尋|搜索|sort|search|迴圈|函式|字典|集合|遞迴/i.test(r.unit)&&!/最大值|maximum/i.test(r.unit))return false;return /最大值|找最大|最大數|maximum|\bmax\b/i.test(r.unit)||/^(?:Python|JavaScript|JS)?\s*(?:陣列|串列|列表|array|list)(?:入門|基礎|練習)?$/i.test(r.unit.trim())}
 function otherLab(){
+ if(row().unit.includes('字典'))return '<div class="board"><h2>字典實驗 · 零值和缺鍵</h2><p>比較不同取值方式，測試存在、零值與不存在三種情形。</p>'+btn('exercise:字典','開始本堂實驗','','play')+'</div>'
  if(scratch()&&!row().unit.includes('迴圈'))return '<p class="rule">Scratch 課程。以下程式碼為跨語言延伸教材，不附入本課。</p>'
  if(arrayUnit())return ''
  let t=['迴圈','函式'].find(x=>row().unit.includes(x))
@@ -825,6 +833,7 @@ function subjectLesson(s,js){
  return ['用 Scratch 綠旗事件啟動，先設定角色的起始位置再執行作品。','若少了初始設定，第二次啟動可能會沿用上次的位置。','先記錄兩次按綠旗的結果。出口題：如何讓每次起點相同？答案是綠旗下方先放定位積木，再接後續動作。']
  }
  if(/二分搜|二元搜|binary search/i.test(s))return ['用已排序的 [2,4,7,9,12] 搜尋 9，畫出左右指標與中點。','若只令左界等於中點，剩兩個元素時區間可能不縮小。每次排除已檢查的中點。','基礎組使用閉區間逐步記錄邊界，進階組測空陣列與不存在的值。出口題：用索引 0 至 4 搜尋 8，中點值 7 後如何更新？答案是左界設為 3，再遇 9 時右界設為 2，左界大於右界即停止，找不到 8。']
+ if(/搜尋|搜索|尋找|查找|search/i.test(s))return ['用 [7,3,9,3] 從索引 0 依序查找 3，找到第一筆就停止。','先約定找不到時回傳 −1。索引 0 也是合法結果，不能把零當作找不到。','基礎組追蹤第一個符合的位置，進階組測試重複值與空陣列。出口題：在 [7,3,9,3] 依序搜尋 3、7、8，回傳索引各是多少？答案是 1、0、−1，8 不存在。']
  if(js&&s.includes('函式'))return ['比較 function double(x){ console.log(x*2) } 和明確回傳 x*2 的寫法。','顯示數字不代表回傳數字。未指定 return 時得到 undefined，與 1 相加是 NaN。','基礎組改寫為 return x*2，進階組驗證巢狀呼叫。出口題：double(4)+1 在修正前後分別得到什麼？答案為 NaN 和 9。']
  if(js&&s.includes('迴圈'))return ['用 for (let i=1;i<4;i++) 將 i 累加。','條件若寫成小於等於 4 就會多加一次。','基礎組追蹤 1、3、6，進階組改用倒數。出口題：把條件改為 i<=4 會得到多少？答案是 10。']
  if(js){
