@@ -19,7 +19,7 @@ function warn(r,d=r.draft){
  if(r.score===null&&/\d+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
  let nums=s=>s.match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
  let scores=Array.from(d.normalize('NFKC').matchAll(/(-?\d+(?:\.\d+)?)\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)/g),m=>Number(m[1]))
- if(scores.some(v=>v!==r.score)||/[零一二三四五六七八九十百]+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)/.test(d))a.push('文字成績與成績欄不符，請用阿拉伯數字')
+ if(scores.some(v=>v!==r.score)||/(?:成績|分數|獲得|考了|得了|得到|拿到|本次|這次|測驗|練習|得分|考)\s*[是為：:]?\s*[零一二三四五六七八九十百]+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段|小心)|[零一二三四五六七八九十百]{2,}\s*分(?=[，。！,.!]|$)/.test(d))a.push('文字成績與成績欄不符，請用阿拉伯數字')
  if(d.length<24||!/(下次|練習|挑戰|試試|下一步|可以|建議|請|協助)/.test(d))a.push('請寫出具體觀察及下一步')
  if(r.complete&&/尚未完成課程|課程尚未完成|還沒完成/.test(d))a.push('完成狀態矛盾')
  if(unmatched(r,d).some(x=>/協助全班|幫助同學|主動協助|全班第一|測驗滿分|表現優異|全部答對|獨立完成/.test(x)&&!source(r).includes(x)))a.push('新增表現缺乏驗收依據，請先補證據或刪除該句')
@@ -99,7 +99,7 @@ function commit(){
 }
 const csvHead='課堂紀錄,學生代碼,班級,上課日期,單元,成績,追蹤狀態,形式,節次,驗收證據,下一步,聯絡欄,識別碼,級別,進度,停留章節,動腦觀察,評量回合'.split(',')
 function flat(x){return [x.alias+' · '+x.unit,x.student,x.group,x.day,x.unit,x.score??'',statusOf(x),x.mode,'L'+x.lesson,x.proof,x.next,'',x.id,x.level,x.complete?'已完成':'未完成',x.stop,x.brain,roundOf(x)]}
-function csv(rows){if(!rows.length)throw Error('無符合的資料');savefile('學習追蹤.csv','\ufeff'+[csvHead,...rows.map(flat)].map(a=>a.map(v=>'"'+String(v).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}
+function csv(rows){if(!rows.length)throw Error('無符合的資料');savefile('學習追蹤.csv','\ufeff'+[csvHead,...rows.map(flat)].map(a=>a.map(v=>'"'+String(v).replace(/^'*(?=\s*[=+@-])/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}
 function readCsv(s){
  let rows=[],a=[],word='',quote=false
  for(let i=0;i<s.length;i++){let c=s[i];if(c==='"'){if(quote&&s[i+1]==='"'){word+=c;i++}else quote=!quote}
@@ -114,9 +114,9 @@ async function importFile(file){
  else{
  let [h,...lines]=readCsv(raw+'\n');if(!lines.length||!csvHead.slice(0,13).every(k=>h.includes(k)))throw Error('請使用工作台匯出的 CSV 欄位')
  staged=structuredClone(S);let seen=new Set(),n=0
- for(let a of lines){let v=i=>a[h.indexOf(csvHead[i])],id=v(12),old=staged.rows.find(x=>x.id===id)
+ for(let a of lines){let v=i=>a[h.indexOf(csvHead[i])]?.replace(/^'(?='*\s*[=+@-])/,'').replace(/\r\n/g,'\n'),id=v(12),old=staged.rows.find(x=>x.id===id)
  if(seen.has(id))throw Error('重複 ID '+id);seen.add(id)
- let r={id,round:Number(v(17)||old?.round||1),alias:v(0).split(' · ')[0],student:v(1),group:v(2),day:v(3),unit:v(4),score:v(5)===''?null:Number(v(5)),mode:v(7),lesson:Number(v(8).replace(/^L/,'')),proof:v(9),next:v(10),level:v(13)||old?.level||'中階',complete:v(14)?v(14)==='已完成':old?.complete??(v(6)==='已完成'),stop:v(15)??old?.stop??'',brain:v(16)??old?.brain??'',approved:false,done:false,draft:'',tests:''}
+ let r={id,round:Number(v(17)||old?.round||1),alias:v(0).endsWith(' · '+v(4))?v(0).slice(0,-(3+v(4).length)):v(0),student:v(1),group:v(2),day:v(3),unit:v(4),score:v(5)===''?null:Number(v(5)),mode:v(7),lesson:Number(v(8).replace(/^L/,'')),proof:v(9),next:v(10),level:v(13)||old?.level||'中階',complete:v(14)?v(14)==='已完成':old?.complete??(v(6)==='已完成'),stop:v(15)??old?.stop??'',brain:v(16)??old?.brain??'',approved:false,done:false,draft:'',tests:''}
  if(!old)staged.rows.push(r);else if(JSON.stringify(flat(r))!==JSON.stringify(flat(old))){n++;diff.push([esc(id),flat(r).map((v,i)=>v!==flat(old)[i]?esc(csvHead[i]+'　'+flat(old)[i]+' → '+v):'').filter(Boolean).join('<br>')]);remember(old,true);r.history=old.history;staged.rows[staged.rows.indexOf(old)]=r}}
  msg=`新增 ${staged.rows.length-S.rows.length} 筆，更新 ${n} 筆。更新會清除原回饋與測試並重審`}
  validateAll(staged.rows);pop('確認匯入',`<p>${diff.length?table(['識別碼','更新內容'],diff):''}${msg}。匯入後共 ${staged.rows.length} 筆。</p>${btn('backup','先下載現有備份')+btn('apply','確認套用','')}`)
@@ -223,10 +223,10 @@ function team(){
 function schedule(){
  planM=phases.map((_,i)=>+val('min'+i));let total=planM.reduce((a,b)=>a+b,0),ok=total===120&&planM.every(n=>n>0&&Number.isInteger(n)),t=1140,time=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
  $('schedule').innerHTML=ok?`<div class="rule">${phases.map((x,i)=>time(t)+'–'+time(t+=planM[i])+' '+phaseName(x)).join('　')}</div>`:`<div class="alert">${planM.map((v,i)=>v>0&&Number.isInteger(v)?'':phases[i]+' 應為正整數。').join('')}${total===120?'':'目前 '+total+' 分，請調到 120 分鐘。'}</div>`;return ok}
-function planText(){return brief()+'\n全程 120 分鐘。零分是有效成績，缺交另列。\n'+timing()+'\n'+unique(unit().map(x=>x.tests).filter(Boolean)).join('\n')+'\n'+refs()}
+function planText(){return brief()+'\n全程 120 分鐘。零分是有效成績，缺交另列。\n'+timing()+'\n'+unique(unit().map(x=>x.tests).filter(Boolean)).join('\n')+(refs()?'\n\n## 引用講義\n'+refs():'')}
 async function putPlan(parts,ok=false){if(ok)validateTimes(parts);if(ok&&(/(?:總時數|總計|教學時數|共)\s*[：:]?\s*(?!120\s*分)\d+\s*分/.test(parts[2])||/分數\s*>\s*0(?!\d)/.test(parts[2])))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');S.plans[courseKey()]={parts,times:planM,ok,key:sign()};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
 function plan(){
- let x=row(),special=lessons[x.unit];if(special)return putPlan([special[0]+' 先做「'+x.next+'」。',special[1]+(stats(unit()).miss?' 缺交者先確認先前作品。':''),special[2].replace('進階組',unit().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')+'。'+refs()])
+ let x=row(),special=lessons[x.unit];if(special)return putPlan([special[0]+' 先做「'+x.next+'」。',special[1]+(stats(unit()).miss?' 缺交者先確認先前作品。':''),special[2].replace('進階組',unit().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')])
  let arr=x.unit.includes('陣列')
  return putPlan([`以「${x.next}」開始。${arr?'輸入 [-7,-3,-10]，預測最大值，再逐步記錄。':'先讓學生示範原作，再換一組輸入重試。'}`,`${stats(unit()).miss?'待補交 '+stats(unit()).miss+' 人需先確認原作。':''}${arr?'初始為零會錯過所有負值。用 [-8] 測一次。':'只看成品無法確認理解，交換作品並要求說明每一步。'}`,`實作組：${assignment(x)}。${unit().some(z=>statusOf(z)==='已完成')?'進階組自訂反例。':''}${unit().length>1?'兩人互評。':'先自評，再由老師追問。'}\n出口題：${arr?'[-7,-3,-10] 最大值？答案 −3，從第一項開始比較。':'更改輸入後哪些步驟改變？驗收依據為能逐步重現並解釋差異。'}`])}
 let task,answer
@@ -312,7 +312,7 @@ async function action(k,id){
  case 'judge':judge();break
  case 'exercise':exercise(id);break
  case 'execute':exerciseExercise();break
- case 'attachExtra':if(!r.unit.includes(problem))throw Error('本堂為 '+r.unit+'，不可將'+problem+'測試附入。請切換目前課堂。');if(!extraResult)throw Error('請先測試');clearDraft(r);r.tests=extraResult;return save('已附教師測試，舊稿可比對')
+ case 'attachExtra':if(!r.unit.includes(problem))throw Error('本堂為 '+r.unit+'，不可將'+problem+'測試附入。請切換目前課堂。');if(!extraResult||extraKey!==JSON.stringify([row().id,problem,val('val'),val('variant')]))throw Error('請依目前輸入重新測試');clearDraft(r);r.tests=extraResult;return save('已附教師測試，舊稿可比對')
  case 'fix':$('init').selectedIndex=1;$('op').selectedIndex=0;runLab();break
  case 'python':case 'js':case 'attach':if(!report)throw Error('請修正輸入');if(k==='js')return savefile('maximum.js',snippet);if(k==='python')return savefile('maximum.py',pythonSource);if(!r.unit.includes('陣列')&&!r.unit.includes('串列')&&!r.unit.includes('最大值'))throw Error('目前為 '+r.unit+'，請先切換到陣列課或選擇符合單元的實驗。');clearDraft(r);r.lab={language:val('language'),input:val('arr'),init:val('init'),op:val('op')};r.tests=report;return save('已附教師測試，請重新撰寫回饋')
  case 'plan':return plan()
@@ -340,6 +340,7 @@ document.addEventListener('change',async e=>{
 })
 document.addEventListener('input',e=>{
  let {id,value}=e.target
+ if(id==='val'||id==='variant'){extraResult='';extraKey='';$('exp').textContent='輸入已變更，請重新執行測試。'}
  if(id==='q'){dbPage=0;query=value;filter()}
  if(id==='find')hits()
  if(id==='draft'){cacheDraft(value);$('check').innerHTML=check(value)}
@@ -374,15 +375,15 @@ function historyBox(r){return !r.history?.length?'':`<details><summary>比對舊
 const lessons={
 迴圈:['在紙上先寫出 range(1,4) 每一輪的 i 和累積值，接著用程式相加。','錯把終點也算進去會得到 10。用 range(1,1) 測試，應執行零次。','基礎組核對 1+2+3=6，進階組試負步長。出口題 range(4,1,-1) 的總和？答案 4+3+2=9。'],
 函式:['把 double(4) 的結果交給下一行加 1，分別試 print 與 return。','只印出 8 並未把數字交回呼叫者。Python 回傳 None 後再加 1 會產生 TypeError。','基礎組改成 return x*2，進階組巢狀呼叫。出口題 double(double(3))+1 的結果？答案 13。']}
-let extraResult='',problem
-function exercise(id){problem=id;extraResult='';pop(id+' · 單步追蹤',`<p>${lessons[id][0]}</p>${field('val','輸入整數 1–20',4,'number')+select('variant','版本',id==='迴圈'?['包含終點','排除終點']:['print','return'])+btn('execute','執行測試','')}<div id="exp"></div>${btn('attachExtra','附到紀錄並重新審核')}`)}
+let extraResult='',problem,extraKey=''
+function exercise(id){problem=id;extraResult='';extraKey='';pop(id+' · 單步追蹤',`<p>${id==='迴圈'?'預測 range(1,n) 每一輪的 i 和累積值。':'比較 double(n) 的 print 與 return，下一行加 1 會得到什麼？'}</p>${field('val','輸入整數 1–20',4,'number')+select('variant','版本',id==='迴圈'?['包含終點','排除終點']:['print','return'])+btn('execute','執行測試','')}<div id="exp"></div>${btn('attachExtra','附到紀錄並重新審核')}`)}
 function exerciseExercise(){
  extraResult=''
  let n=+val('val'),fix=$('variant').selectedIndex,loop=problem==='迴圈'
  if(!Number.isInteger(n)||n<1||n>20)throw Error('請輸入 1 至 20')
  let steps=[],sum=0;if(loop){for(let i=1;i<=n-fix;i++){sum+=i;steps.push([i,sum])}}else steps=[['double('+n+')',fix?n*2:'印出 '+n*2+'，回傳 None'],['結果 + 1',fix?n*2+1:'TypeError']]
- extraResult=`教師測試：${problem}（${val('variant')}）輸入 ${n}，預期 ${loop?(n-1)*n/2:2*n+1}，得到 ${loop?sum:steps[1][1]}。`
- $('exp').innerHTML=table(['步驟','結果'],steps)+'<p>'+esc(extraResult)+'</p>'+lessons[problem][1]
+ extraKey=JSON.stringify([row().id,problem,val('val'),val('variant')]);extraResult=`教師測試：${problem}（${val('variant')}）輸入 ${n}，預期 ${loop?(n-1)*n/2:2*n+1}，得到 ${loop?sum:steps[1][1]}。`
+ $('exp').innerHTML=table(['步驟','結果'],steps)+'<p>'+esc(extraResult)+'</p>'+esc(loop?`range(1,${n}) 不含終點，應為 ${(n-1)*n/2}。${fix?'這次正確排除了終點。':'這次把終點 '+n+' 也加進去，因此得到 '+sum+'。'}`:fix?`return 傳回 ${2*n}，下一行加 1 得 ${2*n+1}。`:`print 印出 ${2*n}，函式只回傳 None，不能直接加 1。`)
 }
 function dryRun(){
  let seen=new Set(),x=row().approved?payload(row()):{event:'demo-1',type:'lesson.reviewed',unit:'陣列',lesson:13,completed:false,route:'follow_up'}
