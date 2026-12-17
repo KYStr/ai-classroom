@@ -56,7 +56,7 @@ async function save(action,refresh=true){
  catch(e){S=JSON.parse(checkpoint);throw e}
  if(refresh){modal.close();render();toast(action)}
 }
-function change(r){r.approved=false;r.done=false;delete r.hook}
+function change(r){r.approved=false;r.done=false;delete r.statusChangedAt;delete r.hook}
 function go(i){if(page===i)render();else location.hash=i}
 function pick(id,preserve=false){if(!preserve||S.rows.find(x=>x.id===id)?.group!==row()?.group){dbPage=0;query='';fil='全部'}trial=false;cur=id;lab=0}
 function rowLabels(){document.querySelectorAll('[data-act^="edit:"],[data-act^="select:"],[data-act^="choose:"]').forEach(b=>{let x=S.rows.find(x=>x.id===b.dataset.act.split(':')[1]);if(x)b.setAttribute('aria-label',b.textContent+' '+person(x)+' '+x.unit+' R'+roundOf(x)+' '+x.day)})}
@@ -107,7 +107,7 @@ function filter(){
  $('filterNotice').innerHTML=all.includes(row())?'':`<div class="alert">目前選取 ${esc(person(row())+' · '+row().unit)}，不在篩選結果內。請先選取要處理的課堂。${all.length?btn('select:'+all[0].id,'查看 '+person(all[0])+' · '+all[0].unit,'compact ghost'):''}</div>`
  document.querySelector('[data-act="csv"]').textContent='匯出篩選 CSV · '+all.length+' 筆'
  $('pager').innerHTML=paged&&all.length>size?`<div class="split">${btn('prev','上一頁','ghost compact')}<small>${dbPage+1} / ${Math.ceil(all.length/size)} · 共 ${all.length} 筆</small>${btn('more','下一頁','ghost compact')}</div>`:''
- $('results').innerHTML=!a.length?'沒有符合的紀錄':!d&&mode!=='看板'&&matchMedia('(max-width:700px)').matches?a.map(x=>`<div class="line"><div class="split"><b>${esc(person(x)+' · '+x.unit+' R'+roundOf(x)+' '+(x.score??'—'))}</b>${pill(x)}</div><div class="split"><small>${esc(x.day)}</small><div>${btn('select:'+x.id,'軌跡','link')+btn('edit:'+x.id,'編輯','compact ghost')+btn('choose:'+x.id,'回饋','link')}</div></div></div>`).join(''):!d&&mode!=='看板'?table(['學生','日期','單元','成績','狀態','操作'],a.map(x=>[btn('select:'+x.id,x.alias+' · '+x.student,x===row()?'compact':'link'),esc(x.day),esc(x.unit)+' R'+roundOf(x),x.score??'—',pill(x),btn('edit:'+x.id,'編輯','compact ghost')+btn('choose:'+x.id,'回饋','link')])):`<div class="${d?'three':'four'}">${keys.includes('統整')?'<div class="alert">教師驗算發現兩個錯誤。五段加總是 120 分鐘，模型寫成 110。合法的 0 分也要補練，條件應為 0 ≤ 成績 ＜ 70，缺交另計。請勿直接採用原稿。</div>':''}${keys.map(k=>{let b=a.filter(x=>(d?x.day:statusOf(x))===k);return `<div class="board"><b>${esc(k)} · ${b.length}</b>${b.map(x=>`<button data-act="edit:${esc(x.id)}">${esc(person(x)+' · '+x.unit)}<small>${esc(assignment(x))}</small></button>`).join('')}</div>`}).join('')}</div>`
+ $('results').innerHTML=!a.length?'沒有符合的紀錄':!d&&mode!=='看板'&&matchMedia('(max-width:700px)').matches?a.map(x=>`<div class="line"><div class="split"><b>${esc(person(x)+' · '+x.unit+' R'+roundOf(x)+' '+(x.score??'—'))}</b>${pill(x)}</div><div class="split"><small>${esc(x.day)}</small><div>${btn('select:'+x.id,'軌跡','link')+btn('edit:'+x.id,'編輯','compact ghost')+btn('choose:'+x.id,'回饋','link')}</div></div></div>`).join(''):!d&&mode!=='看板'?table(['學生','日期','單元','成績','狀態','操作'],a.map(x=>[btn('select:'+x.id,x.alias+' · '+x.student,x===row()?'compact':'link'),esc(x.day),esc(x.unit)+' R'+roundOf(x),x.score??'—',pill(x),btn('edit:'+x.id,'編輯','compact ghost')+btn('choose:'+x.id,'回饋','link')])):`<div class="${d?'three':'four'}">${keys.includes('統整')?'<div class="alert">教師驗算發現兩個錯誤。五段加總是 120 分鐘，模型寫成 110。合法的 0 分也要補練，條件應為 0 ≤ 成績 ＜ 70，缺交另計。請勿直接採用原稿。</div>':''}${keys.map(k=>{let b=a.filter(x=>(d?x.day:statusOf(x))===k);return `<div class="board"><b>${esc(k)} · ${b.length}</b>${b.map(x=>`<button data-act="edit:${esc(x.id)}">${esc(person(x)+' · '+x.unit+' R'+roundOf(x))}<small>${esc(x.day)} · ${esc(assignment(x))}</small></button>`).join('')}</div>`}).join('')}</div>`
  hits();rowLabels()
 }
 let hitLimit=6
@@ -171,7 +171,7 @@ function assist(){
  <section><h2>試著找出 AI 的錯誤</h2><p>在缺交學生的草稿填入「這次拿到 90 分」，查看送審前的警示。也可以比較同一筆課堂觀察寫給家長和學生的語氣。</p>${btn('bad','插入錯誤範例')} ${link(2,'看 Gemini 的週報錯例','link')}</section>`}
 function check(t){let a=warn(row(),t),extra=unmatched(row(),t);return (extra.length?`<div class="alert">以下句子與原始模板不同，請逐句確認依據。新增的觀察請先寫入驗收證據。<ul>${extra.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:'')+(a.length?`<div class="alert">${esc(a.join(' ｜ '))}</div>`:'<span class="pill">基本規則通過 · 仍需逐句核對</span>')}
 function setDraft(t){let prev=$('draft').value;if(prev&&prev!==t){sessionStorage.setItem(draftKey(row(),role)+'-undo',prev);$('undoDraft').hidden=false}$('draft').value=t;cacheDraft(t);$('check').innerHTML=check(t);dirty=true}
-function payload(r){return {event:r.id+'@'+r.approved,type:'lesson.reviewed',unit:r.unit,lesson:r.lesson,round:roundOf(r),completed:r.complete,done:r.done,superseded:!latest(r),route:r.done||!latest(r)||statusOf(r)==='已完成'?'archive':'follow_up'}}
+function payload(r){return {event:r.id+'@'+r.approved,type:'lesson.reviewed',unit:r.unit,lesson:r.lesson,round:roundOf(r),completed:r.complete,done:r.done,statusChangedAt:r.statusChangedAt||r.approved,superseded:!latest(r),route:r.done||!latest(r)||statusOf(r)==='已完成'?'archive':'follow_up'}}
 function workflow(){
  let r=row(),ok=r.approved&&!warn(r).length;return `<div class="three">${[['01　核對課程',mapped(r)],['02　人工審核',ok?'核准於 '+fmt(r.approved):r.draft?'等待確認':'請先起草'],['03　'+(ok?'分流':'等待核准 · 預定分流'),!latest(r)?'已有較新重測 · 本筆僅歸檔':r.done?'已結案':payload(r).route==='archive'?'歸檔':'加入補練追蹤']].map(([x,y])=>`<section><small>${x}</small><h2>${esc(y)}</h2></section>`).join('')}</div>
  <div class="two"><section class="stack"><div class="split"><h2>${esc(person(r))} · ${esc(r.audience||'課後')}版</h2>${pill(r)}</div><div class="rule">${esc(source(r))}</div><div class="wrap">${esc(r.draft||'請先按下方「編寫回饋」')}</div>${check(r.draft)}
@@ -188,7 +188,7 @@ function office(){
  <div class="two"><section><h2>分組與處置</h2>${table(['暱稱','成績','處置',''],unit().map(x=>[esc(person(x)),x.score??'—',pill(x),btn('edit:'+x.id,'改分','link')]))}</section><section><h2>單元趨勢 · R${roundOf(row())}</h2>${bars()}</section></div>
  <section><h2>Gemini 實測 · 為什麼要驗算？</h2><p>固定案例　65、缺交、70、45、55、85。Gemini 首次回答有效平均 65，缺交計零為 54.2，還把 65 分放進達標組。</p>${btn('math','逐筆驗算')}<div id="math"></div></section>`}
 async function officeFile(t){
- let a=stats(unit()),followUp=(a.miss?'逐筆確認缺交原因。':'')+(a.low?'安排補練，重測後比較有效成績與達標人數。':a.n?'請達標學生換一組輸入，說明解法與結果。':'先取得作品，再評估練習需求。'),name=row().unit+'教研週報',rows=unit().map(x=>[person(x),x.score,statusOf(x),x.proof,assignment(x)]),head=['暱稱與代碼','分數','追蹤','證據','下次挑戰'],formula=`總分 ${a.sum}　實繳 ${a.n} 筆　有效平均 ${a.avg}　缺交計零 ${a.all}`
+ let a=stats(unit()),followUp=(a.miss?'逐筆確認缺交原因。':'')+(a.low?'安排補練，重測後比較有效成績與達標人數。':unit().some(x=>statusOf(x)==='進行中')?'成績達標但未完成者先補完作品，完成後再換一組輸入驗證。':a.n?'請已完成且達標的學生換一組輸入，說明解法與結果。':'先取得作品，再評估練習需求。'),name=row().unit+'教研週報',rows=unit().map(x=>[person(x),x.score,statusOf(x),x.proof,assignment(x)]),head=['暱稱與代碼','分數','追蹤','證據','下次挑戰'],formula=`總分 ${a.sum}　實繳 ${a.n} 筆　有效平均 ${a.avg}　缺交計零 ${a.all}`
  if(t==='Excel'){
  let w=new ExcelJS.Workbook(),s=w.addWorksheet('成績',{views:[{state:'frozen',ySplit:1}]}),b=w.addWorksheet('教研摘要'),n=rows.length+1
  let tasks=w.addWorksheet('任務規則');tasks.addRow(['學生','缺交','低於 50','50 至未滿 60','60 以上']);tasks.columns.forEach(c=>c.width=46)
@@ -268,7 +268,7 @@ function schedule(){
  planM=phases.map((_,i)=>+val('min'+i));let total=planM.reduce((a,b)=>a+b,0),ok=total===120&&planM.every(n=>n>0&&Number.isInteger(n)),t=1140,time=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
  $('schedule').innerHTML=ok?`<div class="rule">${phases.map((x,i)=>time(t)+'–'+time(t+=planM[i])+' '+phaseName(x)).join('　')}</div>`:`<div class="alert">${planM.map((v,i)=>v>0&&Number.isInteger(v)?'':phases[i]+' 應為正整數。').join('')}${total===120?'':'目前 '+total+' 分，請調到 120 分鐘。'}</div>`;return ok}
 function planText(){return (unit().length===1?'僅一位學生。個別實作與教師核對，不安排分組與同儕互評。':'')+brief()+'\n全程 120 分鐘。零分是有效成績，缺交另列。\n'+timing()+'\n'+unique(unit().map(x=>x.tests).filter(Boolean)).join('\n')+(refs()?'\n\n## 引用講義\n'+refs():'')}
-async function putPlan(parts,ok=false){if(!ok&&unit().length===1)parts=parts.map(s=>s.replaceAll('基礎組','先自行').replaceAll('進階組','完成後再').replaceAll('實作組','個別實作'));if(!schedule())throw Error('請先修正時程');if(ok){validateTimes(parts);if(unit().length===1&&/基礎組|進階組|實作組|交換作品|兩人一組|互相評分|同學互評|兩人互評/.test(parts[2]))throw Error('個別教學請改為教師核對或自行檢查。')}if(ok&&/分數\s*>\s*0(?!\d)/.test(parts[2].normalize('NFKC')))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');let prev=currentPlan()?.ok?currentPlan():temp('plan')||S.plans[courseKey()];if(prev&&prev.parts.every(x=>x.length>=12)&&prev.times.every(n=>n>0)&&prev.times.reduce((a,b)=>a+b,0)===120)temp('previous',prev);S.plans[courseKey()]={parts,times:planM,ok,key:sign()};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
+async function putPlan(parts,ok=false){if(!ok&&unit().length===1)parts=parts.map(s=>s.replaceAll('基礎組','先自行').replaceAll('進階組','完成後再').replaceAll('實作組','個別實作'));if(!schedule())throw Error('請先修正時程');if(ok){validateTimes(parts);if(unit().length===1&&/基礎組|進階組|實作組|交換作品|兩人一組|互相評分|同學互評|兩人互評/.test(parts[2]))throw Error('個別教學請改為教師核對或自行檢查。')}if(ok&&/分數\s*>\s*0(?!\d)/.test(parts[2].normalize('NFKC')))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');let prev=(!ok&&temp('plan'))||S.plans[courseKey()];if(prev)temp('previous',prev);S.plans[courseKey()]={parts,times:planM,ok,key:sign()};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
 function plan(){
  let x=row(),special=topic(x.unit);if(special)return putPlan([workshop()+special[0]+' 先做「'+x.next+'」。',special[1]+(stats(unit()).miss?' 缺交者先確認先前作品。':''),special[2].replace('進階組',unit().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')])
  let arr=arrayUnit()
@@ -334,7 +334,7 @@ async function action(k,id){
  case 'reject':change(r);return save('已撤回')
  case 'approve':if(unmatched(r,r.draft).length){pop('逐句核對新增內容',`<p>下列語句不同於模板，請先核對原始紀錄。</p><p>${esc(source(r))}</p>${unmatched(r,r.draft).map(t=>`<label class="row"><input type="checkbox" class="evidence" style="width:auto">${esc(t)}</label>`).join('')}${btn('verified','已核對每句，核准','')}`);break}
  case 'verified':if(unmatched(r,r.draft).length&&(!modal.open||modal.querySelectorAll('.evidence:checked').length!==unmatched(r,r.draft).length))throw Error('請逐句確認');if(warn(r).length)throw Error(warn(r).join('、'));r.approved=new Date().toISOString();return save('已核准')
- case 'closecase':r.done=!r.done;return save(r.done?'追蹤結案':'重新開啟')
+ case 'closecase':r.done=!r.done;r.statusChangedAt=new Date().toISOString();return save(r.done?'追蹤結案':'重新開啟')
  case 'event':if(r.approved)savefile('課堂紀錄.json',JSON.stringify({...payload(r),receipts:r.hook||{},student:r.student,alias:r.alias,group:r.group,audience:r.audience,round:roundOf(r),course:mapped(r),day:r.day,stop:r.stop,feedback:r.draft,contact:''},null,2));break
  case 'guess':$('why').innerHTML=`<p>${val('guess').replace(/[\[\]\s]/g,'').replaceAll('，',',')==='0,1,2'?'正確':'再看一次內圈的起點'}。Notion AI 回答 [0,1,2]，以 Python 實跑相符。</p>${table(['i','j','i+j'],[[0,0,0],[0,1,1],[1,1,2]])}`;break
  case 'notion':notionExample();break
@@ -349,7 +349,7 @@ async function action(k,id){
  case 'buildSteps':{let a=[0,1,2].map(i=>val('stage'+i));if(a.some(x=>!x||graphemes(x).length>11))throw Error('每步請填 1 至 11 字');temp('lastart'+art,artEdit());diagramSteps=a;modal.close();$('title').value=r.unit+'三步解題';$('body').value='先遮住結果，寫下預測再動手驗證。';$('line').value='出口題　解釋每一步';preview();break}
  case 'illustrate':diagramSteps=null;preview();break
  case 'art':art=+id;render();$('editor').scrollIntoView();break
- case 'adopt':case 'adoptPlan':let tmpPlan=temp('plan'),refPlan=tmpPlan||currentPlan(),notice=k==='adoptPlan'?'<p class="rule">'+(tmpPlan?'分頁暫存稿 · 尚未核定':refPlan?.ok?'已核定版本':'已儲存草稿 · 尚未核定')+'，帶入後為獨立副本。教案更新後請重新帶入。</p>':'';let t=k==='adopt'?r.next:refPlan?.key===sign()?refPlan.parts[2].trim():'';if(!t)throw Error('請先在教案共備建立內容');pendingArt=k;let sentences=t.split(/[。！？\n；]/).map(x=>x.trim()).filter(x=>x&&x.length<=32);if(graphemes(t).length>32||k==='adoptPlan'){pop('選一句作為圖卡說明',notice+select('sentence','完整短句',['本堂挑戰：'+r.unit,...sentences],sentences[0])+'<details><summary>查看原稿</summary><p class="wrap">'+esc(t)+'</p></details>'+area('rewrite','或自行濃縮，限 32 字',sentences[0]||'',3)+btn('sentence','帶入短句','')+btn('rewrite','使用自訂內容'));break}useLine(t);break
+ case 'adopt':case 'adoptPlan':let tmpPlan=temp('plan'),refPlan=tmpPlan||currentPlan(),notice=k==='adoptPlan'?'<p class="rule">'+(tmpPlan?'分頁暫存稿 · 尚未核定':refPlan?.ok?'已核定版本':'已儲存草稿 · 尚未核定')+'，帶入後為獨立副本。教案更新後請重新帶入。</p>':'';let t=k==='adopt'?assignment(r):refPlan?.key===sign()?refPlan.parts[2].trim():'';if(!t)throw Error('請先在教案共備建立內容');pendingArt=k;let sentences=t.split(/[。！？\n；]/).map(x=>x.trim()).filter(x=>x&&x.length<=32);if(graphemes(t).length>32||k==='adoptPlan'){pop('選一句作為圖卡說明',notice+select('sentence','完整短句',['本堂挑戰：'+r.unit,...sentences],sentences[0])+'<details><summary>查看原稿</summary><p class="wrap">'+esc(t)+'</p></details>'+area('rewrite','或自行濃縮，限 32 字',sentences[0]||'',3)+btn('sentence','帶入短句','')+btn('rewrite','使用自訂內容'));break}useLine(t);break
  case 'sentence':case 'rewrite':if(!val(k)||graphemes(val(k)).length>32)throw Error('請濃縮到 32 字內');useLine(val(k));modal.close();break
  case 'restoreArt':case 'factoryArt':case 'undoArt':{
  let target=k==='undoArt'?temp('lastart'+art):k==='restoreArt'?artSet()[art]:null
@@ -369,7 +369,7 @@ async function action(k,id){
  case 'python':case 'js':case 'attach':if(!report)throw Error('請修正輸入');if(k==='js')return savefile('maximum.js',snippet);if(k==='python')return savefile('maximum.py',pythonSource);if(!arrayUnit())throw Error('目前為 '+r.unit+'，請先切換到陣列課或選擇符合單元的實驗。');clearDraft(r);r.lab={language:val('language'),input:val('arr'),init:val('init'),op:val('op')};r.tests=report;return save('已附教師測試，暫稿可在課後回饋取回')
  case 'plan':if(S.plans[courseKey()]||temp('plan')?.parts.some(Boolean))return pop('保留目前教案？',`<p>重新編排會產生新草稿。舊版本可透過「取回先前教案」還原。</p>${btn('replacePlan','保留舊版並重新編排','')}`);return plan()
  case 'replacePlan':return plan()
- case 'previousPlan':{let old=temp('previous');if(!old)throw Error('找不到前一版');planM=old.times;old.times.forEach((t,i)=>$('min'+i).value=t);return putPlan(old.parts,old.ok&&old.key===sign())}
+ case 'previousPlan':{let old=temp('previous');if(!old)throw Error('找不到前一版');if(!old.ok||old.key!==sign()){temp('previous',temp('plan')||S.plans[courseKey()]);temp('plan',{...old,ok:false});render();toast('已取回先前草稿，可繼續編輯');break}planM=old.times;old.times.forEach((t,i)=>$('min'+i).value=t);return putPlan(old.parts,old.ok&&old.key===sign())}
  case 'accept':return putPlan(agents.map((_,i)=>val('agent'+i)),true)
  case 'lesson':let p=currentPlan();if(p)validateTimes(p.parts);if(!p?.ok||!schedule()||JSON.stringify(p.times)!==JSON.stringify(planM)||p.parts.some((x,i)=>x!==val('agent'+i)))throw Error('請先核定目前教案');savefile(r.unit+'共備.md',planText()+'\n'+rubric().map(x=>x.join('　')).join('\n')+'\n'+p.parts.map((x,i)=>'## '+agents[i]+'\n'+x).join('\n'));break
  case 'ai':ask(id);break
@@ -488,8 +488,9 @@ function platformLinks(i=0){
 
 function roundOf(x){return x.round??1}
 function draftKey(x,k){return 'studio-edit-'+x.id+'-'+k}
-function cacheDraft(t){sessionStorage.setItem(draftKey(row(),role),JSON.stringify({key:source(row()),text:t}))}
-function workingDraft(r){let d=JSON.parse(sessionStorage.getItem(draftKey(r,role))||'null');return d?.key===source(r)?d.text:r[role]||feedback(r)}
+function cacheDraft(t){sessionStorage.setItem(draftKey(row(),role),JSON.stringify({key:draftBasis(row()),text:t}))}
+function draftBasis(r){return [r.alias,r.student,r.group,r.day,roundOf(r),source(r)].join(' · ')}
+function workingDraft(r){let d=JSON.parse(sessionStorage.getItem(draftKey(r,role))||'null');return d?.key===draftBasis(r)?d.text:r[role]||feedback(r)}
 function forgetDraft(x){sessionStorage.removeItem('studio-edit-lab'+x.id);for(let k of ['家長','學生']){sessionStorage.removeItem(draftKey(x,k));sessionStorage.removeItem(draftKey(x,k)+'-undo')}}
 function clearTemporary(){Object.keys(sessionStorage).filter(k=>k.startsWith('studio-edit-')).forEach(k=>sessionStorage.removeItem(k))}
 
@@ -624,8 +625,9 @@ function useLine(t){temp('lastart'+art,artEdit());
 }
 
 
-function labState(){return JSON.parse(sessionStorage.getItem('studio-edit-lab'+row().id)||'null')||row().lab}
-function cacheLab(){sessionStorage.setItem('studio-edit-lab'+row().id,JSON.stringify({input:$('arr').value,init:val('init'),op:val('op'),language:val('language')}))}
+function labBasis(){return JSON.stringify([row().unit,row().lesson,roundOf(row())])}
+function labState(){let t=JSON.parse(sessionStorage.getItem('studio-edit-lab'+row().id)||'null');return t?.basis===labBasis()?t:row().lab}
+function cacheLab(){sessionStorage.setItem('studio-edit-lab'+row().id,JSON.stringify({basis:labBasis(),input:$('arr').value,init:val('init'),op:val('op'),language:val('language')}))}
 
 
 function person(x){return x.alias+' · '+x.student}
