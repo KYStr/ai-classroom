@@ -10,7 +10,7 @@ function stats(rows){let a=rows.filter(x=>x.score!==null),tenths=a.reduce((a,x)=
 function mapped(r){let a={初階:['Scratch 實戰','Scratch 菁英'],中階:['Python 程式開發','Python 程式進階','JavaScript 程式開發'],高階:['HTML5 網頁程式開發','網路與資料庫應用','演算法研究與應用']}[r.level];return r.mode==='實體'?'實體課 L'+r.lesson:(a?.[Math.floor((r.lesson-1)/15)]||'超出映射範圍')+' L'+((r.lesson-1)%15+1)}
 function source(r){return `單元：${r.unit}，節次 L${r.lesson}，教材：${mapped(r)}，進度：${r.complete?'已完成':'未完成，停在'+r.stop}。${r.score===null?'缺交，分數未知。':r.score+' 分。'}驗收：${r.proof} ${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''} 下一步：${r.next}。${r.tests}`}
 function brief(){let a=stats(unit());return `${row().unit}單元共 ${unit().length} 人。有效成績 ${a.n} 筆，總分 ${a.sum}，${a.n?'平均 '+a.avg:'尚無實繳，無法計算平均'}。缺交 ${a.miss} 人，低於 ${S.limit} 分 ${a.low} 人。${a.miss?'請先核對缺交原因。':''}${a.low?'補練任務：'+unique(unit().filter(x=>x.score!==null&&x.score<S.limit).map(x=>assignment(x))).slice(0,3).join('、')+'。':unit().some(x=>!x.complete)?'先補完作品，完成且達標後再進階。':'請安排進階挑戰。'}`}
-function feedback(r){if(role==='學生')return `今天的「${r.unit}」${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。你目前的紀錄是「${r.proof}」${r.score===null?'請先補交作品，再一起核對結果。':'練習得分 '+r.score+' 分。'}\n下次挑戰：${punctuate(assignment(r))}\n自我檢核：${selfCheck(r)}${r.tests?'\n教師示範：'+r.tests:''}`;return `${role==='家長'?'家長您好，今天的':'今天的'}「${r.unit}」課程${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。${punctuate(r.proof)}${r.score===null?'這次作業尚未繳交，待收到作品後再評估。':'本次練習為 '+r.score+' 分。'}${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''}\n${role==='家長'?'在家可以請孩子試試看':'下次請你試試看'}：${punctuate(assignment(r))}${r.tests?'\n備課參考（教師示範，未評定學生）：'+r.tests:''}`}
+function feedback(r){if(role==='學生')return `這堂「${r.unit}」${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。你目前的紀錄是「${r.proof}」${r.score===null?'請先補交作品，再一起核對結果。':'練習得分 '+r.score+' 分。'}\n下次挑戰：${punctuate(assignment(r))}\n自我檢核：${selfCheck(r)}${r.tests?'\n教師示範：'+r.tests:''}`;return `${role==='家長'?'家長您好，這堂':'這堂'}「${r.unit}」課程${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。${punctuate(r.proof)}${r.score===null?'這次作業尚未繳交，待收到作品後再評估。':'本次練習為 '+r.score+' 分。'}${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''}\n${role==='家長'?'在家可以請孩子試試看':'下次請你試試看'}：${punctuate(assignment(r))}${r.tests?'\n備課參考（教師示範，未評定學生）：'+r.tests:''}`}
 function warn(r,d=r.draft){
  let a=[];if(!r.complete&&!r.stop)a.push('未完成需要填寫停留章節');if(!r.proof||!r.next)a.push('缺少驗收證據或下一步');if(mapped(r).includes('超出'))a.push('請修正總節次');if(r.mode==='實體'&&!r.brain)a.push('實體課缺少動腦紀錄')
  if(!d?.trim())a.push('尚未建立回饋');else{
@@ -160,7 +160,7 @@ function office(){
  <div class="two"><section><h2>分組與處置</h2>${table(['暱稱','成績','處置',''],unit().map(x=>[esc(person(x)),x.score??'—',pill(x),btn('edit:'+x.id,'改分','link')]))}</section><section><h2>單元趨勢 · R${roundOf(row())}</h2>${bars()}</section></div>
  <section><h2>Gemini 實測 · 為什麼要驗算？</h2><p>固定案例　65、缺交、70、45、55、85。Gemini 首次回答有效平均 65，缺交計零為 54.2，還把 65 分放進達標組。</p>${btn('math','逐筆驗算')}<div id="math"></div></section>`}
 async function officeFile(t){
- let a=stats(unit()),name=row().unit+'教研週報',rows=unit().map(x=>[person(x),x.score,statusOf(x),x.proof,assignment(x)]),head=['暱稱與代碼','分數','追蹤','證據','下次挑戰'],formula=`總分 ${a.sum}　實繳 ${a.n} 筆　有效平均 ${a.avg}　缺交計零 ${a.all}`
+ let a=stats(unit()),followUp=(a.miss?'逐筆確認缺交原因。':'')+(a.low?'安排補練，重測後比較有效成績與達標人數。':a.n?'請達標學生換一組輸入，說明解法與結果。':'先取得作品，再評估練習需求。'),name=row().unit+'教研週報',rows=unit().map(x=>[person(x),x.score,statusOf(x),x.proof,assignment(x)]),head=['暱稱與代碼','分數','追蹤','證據','下次挑戰'],formula=`總分 ${a.sum}　實繳 ${a.n} 筆　有效平均 ${a.avg}　缺交計零 ${a.all}`
  if(t==='Excel'){
  let w=new ExcelJS.Workbook(),s=w.addWorksheet('成績',{views:[{state:'frozen',ySplit:1}]}),b=w.addWorksheet('教研摘要'),n=rows.length+1
  s.addRow(head);rows.forEach(([alias,score,,p,q],i)=>{let c='B'+(i+2);s.addRow([alias,score,{formula:`IF(ISBLANK(${c}),"待補交",IF(${c}<70,"需補練","${unit()[i].complete?'已完成':'進行中'}"))`,result:rows[i][2]},p,q]);s.getCell(c).dataValidation={type:'decimal',operator:'between',formulae:[0,100],allowBlank:true,showErrorMessage:true}})
@@ -171,7 +171,7 @@ async function officeFile(t){
  return savefile(name+'.xlsx',await w.xlsx.writeBuffer())}
  if(t==='Word'){
  let {Document,Paragraph,TextRun,Packer}=docx,p=(text,bold=false,size=23)=>new Paragraph({spacing:{after:180},children:[new TextRun({text,bold,size,color:bold?'126353':'213643'})]})
- let d=new Document({sections:[{children:[p(row().group+'　評量回合 '+roundOf(row())+'　'+unique(unit().map(x=>x.day)).sort().join('、'),true),p(name,true,42),p(formula,true),p(brief()),p('逐人觀察與追蹤',true,30),...rows.flatMap(([x,y,z,u,v])=>[p(x+'　'+(y??'缺交')+'　'+z,true),p(u+'　→ '+v)]),p('下次驗收　逐筆確認缺交原因，重測後比較有效成績與通過人數。',true)]}]})
+ let d=new Document({sections:[{children:[p(row().group+'　評量回合 '+roundOf(row())+'　'+unique(unit().map(x=>x.day)).sort().join('、'),true),p(name,true,42),p(formula,true),p(brief()),p('逐人觀察與追蹤',true,30),...rows.flatMap(([x,y,z,u,v])=>[p(x+'　'+(y??'缺交')+'　'+z,true),p(u+'　→ '+v)]),p('下次驗收　'+followUp,true)]}]})
  return savefile(name+'.docx',await Packer.toBlob(d))}
  let ppt=new PptxGenJS();ppt.layout='LAYOUT_WIDE'
  function slide(title,lines){let s=ppt.addSlide();s.background={color:'F6F6EF'};let put=(text,y,size,h,color='163E38')=>s.addText(text,{x:.8,y,w:11.7,h,fontFace:'Microsoft JhengHei',fontSize:size,bold:size>=26,color,fit:'shrink'});put('K / CODE　　'+row().group,.42,15,.5);put(title,1.1,34,.95);lines.forEach((x,i)=>put(x,2.3+i*4.6/lines.length,lines.length>4?18:23,4.3/lines.length,i?'213643':'126353'))}
@@ -179,7 +179,7 @@ async function officeFile(t){
  let plot=ppt.addSlide();plot.background={color:'F6F6EF'};plot.addText('誰需要哪種協助？　｜　評量回合 '+roundOf(row()),{x:.8,y:.58,w:12,h:.8,fontFace:'Microsoft JhengHei',fontSize:29,bold:true,color:'163E38'})
  let categories=statuses.slice(1)
  plot.addChart(ppt.ChartType.bar,[{name:'人數',labels:categories,values:categories.map(x=>rows.filter(r=>r[2]===x).length)}],{x:.9,y:1.6,w:11.4,h:4.8,barDir:'bar',chartColors:['D6735E','E5A244','539BB6','146859'],showValue:true,showLegend:false,catAxisLabelFontFace:'Microsoft JhengHei',catAxisLabelFontSize:17,valAxisMinVal:0,valAxisMajorUnit:Math.max(1,Math.ceil(rows.length/8)),dataLabelPosition:'outEnd',dataLabelFormatCode:'0',dataLabelFormatBold:true})
- plot.addText('缺交先確認原因，低於 70 分再安排補練。',{x:1,y:6.55,w:11,h:.45,fontFace:'Microsoft JhengHei',fontSize:16,color:'146859'})
+ plot.addText(followUp,{x:1,y:6.55,w:11,h:.45,fontFace:'Microsoft JhengHei',fontSize:16,color:'146859'})
  for(let i=0;i<rows.length;i+=6)slide('下一堂的分組任務',rows.slice(i,i+6).map(([x,y,z,,q])=>x+'　'+(y??'—')+'　'+z+'　｜　'+q))
  await ppt.writeFile({fileName:name+'.pptx'})
 }
@@ -188,7 +188,7 @@ async function officeFile(t){
 function frame(i,edit,ratio){return `<div class="artframe" style="aspect-ratio:1/${ratio}">${poster(i,edit,ratio)}</div>`}
 function design(){
  let [name,title,body,line,image]=visuals[art],e=temp('art'+art)||artSet()[art]||{title,body,line,image}
- diagramSteps=e.steps||null;ratio=e.ratio||1.25;return `<section><div class="split"><h2>六款教學設計 · 點選版型</h2><a href="teaching.pdf" target="_blank" rel="noopener">查看匯入 Canva 的六頁原稿 ↗</a>${aiBtn('設計')}</div><div class="three gallery">${visuals.map(([n],i)=>`<button class="${art===i?'active':''}" data-act="art:${i}">${frame(i,artSet()[i],1.25)}<strong>0${i+1}　${n}</strong><small class="artCaption">${esc(artSet()[i]?.title||visuals[i][1])}<br>${esc(artSet()[i]?.body||visuals[i][2])}<br><b>${esc(artSet()[i]?.line||visuals[i][3])}</b></small></button>`).join('')}</div></section>
+ diagramSteps=e.steps||null;ratio=e.ratio||1.25;return `<section><div class="split"><h2>六款教學設計 · 點選版型</h2><a href="teaching.pdf" target="_blank" rel="noopener">查看匯入 Canva 的六頁原稿 ↗</a>${aiBtn('設計')}</div><div class="three gallery">${visuals.map(([n],i)=>`<button class="${art===i?'active':''}" aria-pressed="${art===i}" aria-label="0${i+1}　${esc(n)}" data-act="art:${i}">${frame(i,artSet()[i],1.25)}<strong>0${i+1}　${n}</strong><small class="artCaption">${esc(artSet()[i]?.title||visuals[i][1])}<br>${esc(artSet()[i]?.body||visuals[i][2])}<br><b>${esc(artSet()[i]?.line||visuals[i][3])}</b></small></button>`).join('')}</div></section>
  <section id="editor" class="pair"><div style="min-width:0"><div id="preview">${frame(art,e,ratio)}</div>${btn('zoomArt','原尺寸校對','ghost compact','zoom-in')}</div><div class="stack"><h2>${name}</h2><small>編輯時分版型暫存在分頁，按「儲存設計」保留定稿。</small><div class="row">${btn('diagram','製作三步圖解','ghost','git-branch')+btn('adopt','帶入本堂挑戰')+btn('adoptPlan','帶入共備內容')+btn('illustrate','換回插圖','link')}</div>${field('title','主標 · 12 字內',e.title,'text','maxlength="60"')+area('body','說明 · 32 字內',e.body,3)+field('line','行動文字 · 19 字內',e.line,'text','maxlength="60"')+select('image','AI 插圖',['電腦','除錯','迴圈'],['電腦','除錯','迴圈'][e.image])+select('size','比例',['直式 4:5','方形 1:1','橫式 16:9'],ratio===1.25?'直式 4:5':ratio===1?'方形 1:1':'橫式 16:9')}<div id="artCount" role="status"></div><div class="row">${btn('png','輸出 PNG','','download')+btn('saveart','儲存設計')+btn('restoreArt','回到已存稿','link')+btn('factoryArt','載入原始版型','link')+btn('undoArt','取回前一版','link','undo-2')}</div></div></section>`}
 function scale(){document.querySelectorAll('.artframe article').forEach(a=>a.style.transform='scale('+a.parentElement.clientWidth/1080+')')}
 function artEdit(){return {steps:diagramSteps,title:val('title'),body:val('body'),line:val('line'),ratio,image:$('image').selectedIndex}}
@@ -371,6 +371,7 @@ document.addEventListener('input',e=>{
  if(id.startsWith('min'))schedule();if(/^min[0-4]$|^agent[012]$/.test(id)){temp('plan',{times:planM,key:sign(),parts:agents.map((_,i)=>$('agent'+i).value),ok:false});if($('planState'))$('planState').textContent='已暫存，待核定'}
 })
 window.addEventListener('resize',scale)
+matchMedia('(max-width:700px)').addEventListener('change',e=>{if(page===3&&$('results')){dbPage=Math.floor(dbPage*(e.matches?9/5:5/9));filter()}else dbPage=0})
 window.addEventListener('hashchange',()=>{trial=false;modal.close();render();window.scrollTo(0,0)})
 async function boot(){
  ;[notes,examples]=await Promise.all(['notes','examples'].map(x=>fetch(x+'.json').then(r=>r.json())))
