@@ -32,3 +32,4 @@
 @media(max-width:700px){.line button,.line .compact,.line .link{min-height:44px;min-width:44px}}input[readonly]{background:#eef3ee;color:#45635c}section:focus-visible{outline:3px solid #146859;outline-offset:2px}
 @media(max-width:700px){#workspace button,#workspace a.btn,dialog button,.jumpbar button{min-height:44px;min-width:44px}#workspace .author button{min-height:44px}#workspace .row button{max-width:100%}}
 #toast{pointer-events:none}#toast:not(:empty){bottom:12px;max-width:min(90vw,480px);font-size:14px}main{padding-bottom:90px}
+#tests table{width:100%;table-layout:fixed}#tests td,#tests th,#tests td .pill{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:8px 4px}#tests td .pill{display:inline-block;max-width:100%}#tests details{padding:3px}#filterNotice:empty,.artCaption{display:none}@media(max-width:700px){.artCaption{display:block;white-space:normal;padding:0 8px 8px;color:var(--sub);font-size:13px;line-height:1.5}}
