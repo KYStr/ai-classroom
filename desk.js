@@ -31,7 +31,7 @@ function practiceText(s){
 function warn(r,d=r.draft,who=d===r.draft?r.audience:role){
  let a=[];if(!r.complete&&!r.stop)a.push('未完成需要填寫停留章節');if(!r.proof||!r.next)a.push('缺少驗收證據或下一步');if(mapped(r).includes('超出'))a.push('請修正總節次');if(r.mode==='實體'&&!r.brain)a.push('實體課缺少動腦紀錄')
  if(!d?.trim())a.push('尚未建立回饋');else{
- let original=d;d=currentClaims(d).replace(/(?:遊戲|角色|玩家|關卡|闖關|過關)(?:內|中|裡|的|獲得|取得|得到|累積|分數|加|扣|門檻|達到|設定為|需要|需|設為|\s)*\d+(?:\.\d+)?\s*分|\d+(?:\.\d+)?\s*分(?:當作|作為|是|為|當成|設定為|設為|的)?(?:遊戲|過關|通關|闖關|關卡|獎勵|扣血|道具|額外獎勵)/g,'遊戲點數').replace(/二分(?:搜|查|法)|三分(?:搜|法)/g,'演算法').replace(/(?:練習|測試|比較|分析|練習題)\s*[A-F]\s*(?:[\/與和、及或]|組|班|卷|題|區|欄)/gi,'練習項目')
+ let original=d;d=currentClaims(d).replace(/(?:不要|不可|不能|切勿|別|不該|不應)(?:再)?(?:把|將)?\s*[0零]\s*分\s*(?:視為|當作|當成|算作|等同於?|混同於?)\s*(?:缺交|未交)|[0零]\s*分\s*(?:不等於|不是|不代表|不能當成|不同於)\s*缺交/g,'缺交概念').replace(/(?:遊戲|角色|玩家|關卡|闖關|過關)(?:內|中|裡|的|獲得|取得|得到|累積|分數|加|扣|門檻|達到|設定為|需要|需|設為|\s)*\d+(?:\.\d+)?\s*分|\d+(?:\.\d+)?\s*分(?:當作|作為|是|為|當成|設定為|設為|的)?(?:遊戲|過關|通關|闖關|關卡|獎勵|扣血|道具|額外獎勵)/g,'遊戲點數').replace(/二分(?:搜|查|法)|三分(?:搜|法)/g,'演算法').replace(/(?:練習|測試|比較|分析|練習題)\s*[A-F]\s*(?:[\/與和、及或]|組|班|卷|題|區|欄)/gi,'練習項目')
  if(r.score===null&&unmatched(r,original,who).some(x=>currentClaims(x).split(/[，,；;]/).some(t=>/(?:成績|分數|得分|評級|評等|等第|分數|評量結果|測驗結果|考試結果|考得|測驗表現|考試表現|測驗成績|考試成績)/.test(t)&&!/(?:尚|無|沒有|還沒|未知|待|暫不|不能|不會|未|確認|下次|下回|未來|希望|期待|請|目標|如果|若|是否|嗎|不代表|不計)/.test(t))))a.push('缺交沒有成績依據，請移除本次成績評語或先更新紀錄')
  if(r.score===null&&unmatched(r,original,who).some(x=>!/(?:上次|上回|上週|上一堂|前次|前一堂|之前的作業|上堂|先前的作業)/.test(x)&&/(?:成績(?:為|是|評|屬|達|有)|評等|評第|等第|評價為|評量為|評量是|測驗為|評定為|評為|交了|繳了|交過|繳過|交完|繳完|繳出|交出來|交上來|交妥|寄出|寄給|傳給|交回|答對|答錯|做對|寫對|答得|答得正確|解對|正確作答|全數通過|全部通過|都通過|通通正確|皆正確|沒有錯|全對|全錯|全答對|全答錯|均正確|都正確|全部正確|全數正確|全部答對|完全正確|無誤|零錯誤|沒有錯誤|批改|批閱|已閱|已改|改完|審閱|評閱|評完|打分|給分|已經評分|已評分|已完成評量|已登記|上繳|交付|繳回|上交|上傳|提交|寄達|送達|繳交|補交|交件|收件|交來|交上|補繳|補齊|交給|收到|收下|收妥|收到了|已收|收悉|查收|簽收|傳來|送出|遞交|分數為|拿到|獲得|得分為)/.test(x)&&!/(?:尚未|沒有|還沒|未曾|仍未|未交|請|下次|下回|記得|等待|待收到|若|如果|建議|提醒|可以|尚待|需要|之後|之前|再次確認|未收到|未繳交|未提交|未上傳|未補交|未收)/.test(x)))a.push('缺交期間的新增收件或評量敘述需有紀錄依據。若已收到作品，請先更新課堂紀錄。')
  if(/[零壹貳參肆伍陸柒捌玖拾佰兩]+(?:點[零壹貳參肆伍陸柒捌玖]+)?分(?!鐘|內|後|成|為|組)/.test(d))a.push('請將大寫成績改為可核對的數字')
@@ -727,13 +727,18 @@ function validateTimes(parts){
    const operands=expr.replace(/\s/g,'').match(/[+-]?\d+/g).map(Number)
    if(operands.every(Number.isSafeInteger)&&operands.reduce((a,b)=>a+b,0)!==Number(answer))throw Error('加減算式有誤，請核對 '+expr+'。')
   }
-  for(let [,items,answer] of text.normalize('NFKC').replaceAll('−','-').matchAll(/\[([+\-\d.,\s]+)\][^。！\n\[\]\d]{0,24}?(?:最大值|最大數|最高值|最大的數|maximum|max)[^。！\n\[\]\d+\-]{0,36}([+-]?\d+(?:\.\d+)?)/g)){
+  for(let match of text.normalize('NFKC').replaceAll('−','-').matchAll(/\[([+\-\d.,\s]+)\][^。！\n\[\]\d]{0,24}?(?:最大值|最大數|最高值|最大的數|maximum|max)[^。！\n\[\]\d+\-]{0,36}([+-]?\d+(?:\.\d+)?)/g)){
+   let [phrase,items,answer]=match
+   if(/(?:不是|不為|不等於|並非|不會是)\s*$/.test(phrase.slice(0,-answer.length))||/^\s*(?:嗎|呢|對嗎|是否正確|[?？])/.test(match.input.slice(match.index+phrase.length)))continue
    let a=items.split(',').map(Number)
    if(a.every(Number.isFinite)&&Number(answer)!==Math.max(...a))throw Error('請重新驗算最大值，這組輸入應得到 '+Math.max(...a)+'。')
   }
   for(let [,n] of text.normalize('NFKC').matchAll(/(?:總分|分數總和|成績總和|得分合計|成績加總|分數加總)[共為是有計:約\s]*(\d+(?:\.\d+)?)/g))if(+n!==totals.sum)throw Error('總分與實繳統計不符，請核對 '+totals.sum+'。')
   for(let [,n] of text.normalize('NFKC').matchAll(/(?:全班|班級|本班|本單元|總人數|本次|本堂|這次|課堂|班上)[共有計合為是:約\s]*(\d+)\s*(?:人|位|名)/g))if(+n!==unit().length)throw Error('人數與本回合不符，目前共 '+unit().length+' 人。')
-  for(let [,n] of text.normalize('NFKC').matchAll(/(?:平均(?:成績|分數|分)?|均分)[為是有:約\s]*(\d+(?:\.\d+)?)(?![\d.]|\s*(?:分鐘|秒|題|次|人|名|位|組|個))/g))if(!totals.n||+n!==Number(totals.avg))throw Error('平均與實繳統計不符，請核對 '+totals.avg+'。')
+  for(let m of text.normalize('NFKC').matchAll(/(?:平均(?:成績|分數|分)?|均分)[為是有:約\s]*(\d+(?:\.\d+)?)(?![\d.]|\s*(?:分鐘|秒|題|次|人|名|位|組|個))/g)){
+   let before=m.input.slice(0,m.index).split(/[。！？!?\n;；]/).at(-1).slice(-25),zero=/(?:計[零0]|缺交(?:者)?(?:視為|當作|當成|算作|記為|算|以|列為)\s*[零0]|含缺交)(?!.*實繳)/.test(before),target=zero?totals.all:totals.avg
+   if(!zero&&!totals.n||+m[1]!==Number(target))throw Error('平均與'+(zero?'計零':'實繳')+'統計不符，請核對 '+target+'。')
+  }
   for(let [,label,n] of text.normalize('NFKC').matchAll(/(待補交|缺交|需補練|實繳|成績達標但未完成|完成且達標)[（(：:共計為有約\s]*(\d+)\s*(?:人|位|筆)/g)){
    if(+n!==expected[label])throw Error(label+'數量與最新統計不符，應為 '+expected[label]+'。請修改或依現況重新編排。')
   }
