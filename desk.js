@@ -32,10 +32,10 @@ function warn(r,d=r.draft,who=d===r.draft?r.audience:role){
  let a=[];if(!r.complete&&!r.stop)a.push('未完成需要填寫停留章節');if(!r.proof||!r.next)a.push('缺少驗收證據或下一步');if(mapped(r).includes('超出'))a.push('請修正總節次');if(r.mode==='實體'&&!r.brain)a.push('實體課缺少動腦紀錄')
  if(!d?.trim())a.push('尚未建立回饋');else{
  let original=d;d=currentClaims(d)
- if(r.score===null&&unmatched(r,original,who).some(x=>/(?:上繳|交付|繳回|上交|上傳|提交|寄達|送達|繳交|補交|交件|收件|交來|交上|補繳|補齊|交給|收到|收下|收妥|收到了|已收|收悉|查收|簽收|傳來|送出|遞交|分數為|拿到|獲得|得分為)/.test(x)&&!/(?:尚未|沒有|還沒|未曾|仍未|未交|請|下次|下回|記得|等待|待收到|若|如果|建議|提醒|可以|尚待|需要|之後|之前|再次確認|未收到|未繳交|未提交|未上傳|未補交|未收)/.test(x)))a.push('缺交期間的新增收件或評量敘述需有紀錄依據。若已收到作品，請先更新課堂紀錄。')
+ if(r.score===null&&unmatched(r,original,who).some(x=>/(?:成績(?:為|是|評|屬|達|有)|評等|評第|等第|上繳|交付|繳回|上交|上傳|提交|寄達|送達|繳交|補交|交件|收件|交來|交上|補繳|補齊|交給|收到|收下|收妥|收到了|已收|收悉|查收|簽收|傳來|送出|遞交|分數為|拿到|獲得|得分為)/.test(x)&&!/(?:尚未|沒有|還沒|未曾|仍未|未交|請|下次|下回|記得|等待|待收到|若|如果|建議|提醒|可以|尚待|需要|之後|之前|再次確認|未收到|未繳交|未提交|未上傳|未補交|未收)/.test(x)))a.push('缺交期間的新增收件或評量敘述需有紀錄依據。若已收到作品，請先更新課堂紀錄。')
  if(/[零壹貳參肆伍陸柒捌玖拾佰兩]+(?:點[零壹貳參肆伍陸柒捌玖]+)?分(?!鐘|內|後|成|為|組)/.test(d))a.push('請將大寫成績改為可核對的數字')
  if(r.score===null&&/(?:已經?|全部|都|早就)(?:補齊|交齊|繳清|補完作業|補上作業)|(?:作業|作品|練習)(?:我|我們|老師|助教|導師|這邊)?(?:收到|收齊|收下|收訖|收妥)(?:了|啦|囉|[。！]|$)/.test(d))a.push('收件說明與缺交狀態不符')
- if(/(?:拿到|拿了|得到|取得|獲得|評為|成績|等第|評級|本次|這次|得了|考了)\s*(?:為|是|達到|[:：])?\s*(?:[A-F][+-]?(?![a-z0-9])|[甲乙丙丁優特]等|優良|優秀|優等|特優)/i.test(d))a.push('無等第換算依據，請改用原始成績')
+ if(/(?:拿到|拿了|得到|取得|獲得|評為|成績|等第|評級|本次|這次|得了|考了)\s*(?:為|是|達到|[:：])?\s*(?:[A-F][+-]?(?![a-z0-9])|[甲乙丙丁優特]等|優良|優秀|優等|特優|[優良可差甲乙丙丁戊](?=[。！!，,\s]|$)|[A-F]級)/i.test(d))a.push('無等第換算依據，請改用原始成績')
  if(r.score===null&&/(?:百分之[零〇一二三四五六七八九十百兩\d]+|(?:作業|作品|練習)(?:我|我們|老師|助教|這邊)?(?:早|都|已經?|確實|有|也)+(?:收到了?|收齊|收下|收訖)|(?:作業|作品|練習)(?:已經?|早就)?送到(?:老師|助教))/.test(d))a.push('缺交紀錄沒有百分比或收件依據')
  if(r.mode==='線上'&&d.includes('動腦時間'))a.push('線上課不可包含動腦時間')
  if(!r.complete&&(!original.normalize("NFKC").replaceAll(" ","").includes(r.stop.normalize("NFKC").replaceAll(" ",""))||/(?:全部|全數|整堂課|課程|本課|本堂課|這堂課|本節課|這節課|本單元|這個單元)(?:已經?|都|全部|順利|全數|也|均|圓滿)*(?:完成|結束了|上完|學完|做完)|已(?:經)?完成(?:了)?(?:這堂|此堂|該堂|這節|本節|這門|本次課|這次課|今天的課|今日課|這個單元|此單元|本堂|整堂|所有|全部|整個|課程|本課|本單元|整份|[。！!，,]|$)/.test(d)))a.push('未完成章節與文字不符')
@@ -283,7 +283,7 @@ function artNotice(e){
 }
 function design(){
  let [name,title,body,line,image]=artworkDefaults(art),e=temp('art'+art)||artSet()[art]||{title,body,line,image}
- diagramSteps=e.steps||null;ratio=e.ratio||1.25;return `<section><div class="split"><h2>${lessonLanguage()} · 六款教學設計</h2><small class="smOnly">左右滑動切換版型，點選後編輯</small><a href="teaching.pdf" target="_blank" rel="noopener">查看匯入 Canva 的六頁原稿 ↗</a>${aiBtn('設計')}</div><div class="three gallery">${visuals.map(([n],i)=>`<button class="${art===i?'active':''}" aria-pressed="${art===i}" aria-label="0${i+1}　${esc(n)}" data-act="art:${i}">${frame(i,galleryArt(i),galleryArt(i)?.ratio||1.25)}<strong>0${i+1}　${n} · ${galleryArt(i)?.ratio===1?'1:1':galleryArt(i)?.ratio===.5625?'16:9':'4:5'}</strong><small class="draftMark" ${temp('art'+i)?'':'hidden'}>分頁暫稿</small><small class="artCaption">${esc(galleryArt(i)?.title||visuals[i][1])}<br>${esc(galleryArt(i)?.body||visuals[i][2])}<br><b>${esc(galleryArt(i)?.line||visuals[i][3])}</b></small></button>`).join('')}</div></section>
+ diagramSteps=e.steps||null;ratio=e.ratio||1.25;return `<section><div class="split"><h2>${lessonLanguage()} · 六款教學設計</h2><small class="smOnly"><label>快速切換版型<select id="pickArt">${visuals.map(([n],i)=>`<option value="${i}" ${art===i?'selected':''}>0${i+1}　${esc(n)}</option>`).join('')}</select></label></small><a href="teaching.pdf" target="_blank" rel="noopener">查看匯入 Canva 的六頁原稿 ↗</a>${aiBtn('設計')}</div><div class="three gallery">${visuals.map(([n],i)=>`<button class="${art===i?'active':''}" aria-pressed="${art===i}" aria-label="0${i+1}　${esc(n)}" data-act="art:${i}">${frame(i,galleryArt(i),galleryArt(i)?.ratio||1.25)}<strong>0${i+1}　${n} · ${galleryArt(i)?.ratio===1?'1:1':galleryArt(i)?.ratio===.5625?'16:9':'4:5'}</strong><small class="draftMark" ${temp('art'+i)?'':'hidden'}>分頁暫稿</small><small class="artCaption">${esc(galleryArt(i)?.title||visuals[i][1])}<br>${esc(galleryArt(i)?.body||visuals[i][2])}<br><b>${esc(galleryArt(i)?.line||visuals[i][3])}</b></small></button>`).join('')}</div></section>
  <section id="editor" class="pair"><div class="art-proof" style="min-width:0"><div id="preview">${frame(art,e,ratio)}</div>${btn('zoomArt','原尺寸校對','ghost compact','zoom-in')}</div><div class="stack"><h2>${name}版型</h2><div id="sourceNote">${artNotice(e)}</div><small>編輯時分版型暫存在分頁，按「儲存設計」保留定稿。</small><div class="row">${btn('diagram','製作三步圖解','ghost','git-branch')+btn('adopt','帶入本堂挑戰')+btn('adoptPlan','帶入共備內容')+btn('illustrate','換回插圖','link')}</div>${field('title','主標 · 12 字內',e.title,'text','maxlength="60"')+area('body','說明 · 32 字內',e.body,3)+field('line','行動文字 · 19 字內',e.line,'text','maxlength="60"')+select('caption','圖卡角標',[...visuals.map(v=>v[0]),'課堂任務','步驟圖解','教學素材'],e.caption||(e.steps?'步驟圖解':name))+select('image','AI 插圖',['電腦','除錯','迴圈'],['電腦','除錯','迴圈'][e.image])+select('size','比例',['直式 4:5','方形 1:1','橫式 16:9'],ratio===1.25?'直式 4:5':ratio===1?'方形 1:1':'橫式 16:9')}<div id="artCount" role="status"></div><div class="row">${btn('png','輸出 PNG','','download')+btn('saveart','儲存設計')+btn('restoreArt','回到已存稿','link')+btn('factoryArt','載入原始版型','link')+btn('undoArt','取回前一版','link','undo-2')}</div></div></section>`}
 function scale(){document.querySelectorAll('.artframe article').forEach(a=>{
  for(let el of a.querySelectorAll('[data-fit]')){
@@ -472,6 +472,7 @@ document.addEventListener('click',async e=>{
  try{await action(...b.dataset.act.split(':'))}catch(err){toast(err.message)}finally{busy=false;b.disabled=false}
 })
 document.addEventListener('change',async e=>{
+ if(e.target.id==='pickArt'){art=Number(e.target.value);render();$('pickArt').focus({preventScroll:true});return}
  let {id,value,files}=e.target
  if(id==='class'||id==='record'){pick(id==='class'?S.rows.find(x=>x.group===value).id:value,id==='record');render();$(id)?.focus({preventScroll:true})}
  if(id==='role'){role=value;render();$('role').focus({preventScroll:true})}
@@ -811,8 +812,11 @@ function topic(s){
  if(lessonLanguage()==='HTML5'&&/表單|form/i.test(s))return ['建立含 label 與 input 的表單，讓標籤的 for 對應輸入欄的 id。','只有 id 而沒有 name 的輸入欄不會出現在一般表單提交資料中。','基礎組核對標籤，進階組檢查 required。出口題：輸入欄有 id 卻沒有 name，送出時會包含該值嗎？答案是不會，需設定 name。']
  if(lessonLanguage()==='資料庫')return ['準備 scores 資料表，欄位為學生代碼與分數。','NULL 是缺值，不能將缺值和 0 混在一起。','基礎組使用 WHERE score IS NULL，進階組驗證 COUNT(score)。出口題：0、NULL、80 的 COUNT(score) 為何？答案 2，會略過 NULL。']
  if(scratch()){
+ if(/清單|串列|列表|陣列|list/i.test(s))return ['在 Scratch 建立清單「水果」，先刪除全部項目，再依序加入蘋果、香蕉、梨。用刪除第 2 項積木移除香蕉。','清單從第 1 項開始。刪除後後面的項目會向前補位，不能沿用原索引。','基礎組核對長度，進階組連續移除。出口題：蘋果、香蕉、梨的清單刪除第 2 項後，第 2 項是什麼？答案是梨，清單長度變為 2。']
+ if(/字典|映射|dict/i.test(s))return ['Scratch 沒有原生字典積木。建立姓名與分數兩張清單，依序放入甲、乙與 80、0，查找姓名位置後讀取相同位置的分數。','找不到姓名時位置回傳 0，不可用它讀取第 0 項。刪除姓名時分數清單也要刪除相同位置。','基礎組查詢乙，進階組查詢丙。出口題：乙和丙的結果有何不同？答案是乙在第 2 項，分數是 0，丙的位置為 0，代表沒有這個鍵。']
  if(/廣播|訊息|broadcast/i.test(s))return ['讓角色甲廣播「開始」後說「完成」。角色乙收到訊息，等待兩秒再說「收到」。第二次改用「廣播並等待」，比較兩句出現的先後。','一般廣播後甲可繼續執行，並等待版本須等所有接收腳本結束。若接收端有無限迴圈，發送端會一直等。','基礎組畫出訊息的先後順序，進階組加入另一個等五秒的接收角色。出口題：乙等待兩秒、丙等待五秒，兩者同時啟動且之後立刻結束，廣播並等待後甲約多久才能繼續？答案約五秒，取決於最後結束的接收腳本。']
  if(s.includes('迴圈'))return ['在 Scratch 將 x 設為 0，重複 4 次，每次把 x 改變 10。','把移動積木誤放在重複積木外，只會移動一次。比較最後位置 10 與 40。','基礎組逐次記錄 x，進階組改成向左。出口題：從 x 為 0 開始，重複 3 次，每次改變 −10，最後在哪裡？答案是 −30。']
+ if(!/綠旗|定位|起點|角色位置|初始化|座標/.test(s))return ['在 Scratch 示範「'+s+'」，以「'+row().next+'」為目標，先保留原作，再拆開檢查相關積木。','只看最後畫面無法確定觸發順序。記下起始條件、執行的積木與結果，再改動一項條件重跑。','基礎組重現「'+s+'」，進階組改變一個條件。出口題：要驗證「'+row().next+'」，只有完成畫面是否足夠？答案是不足，須交代積木順序、操作前後的狀態與重跑結果。']
  return ['用 Scratch 綠旗事件啟動，先設定角色的起始位置再執行作品。','若少了初始設定，第二次啟動可能會沿用上次的位置。','先記錄兩次按綠旗的結果。出口題：如何讓每次起點相同？答案是綠旗下方先放定位積木，再接後續動作。']
  }
  if(/二分搜|二元搜|binary search/i.test(s))return ['用已排序的 [2,4,7,9,12] 搜尋 9，畫出左右指標與中點。','若只令左界等於中點，剩兩個元素時區間可能不縮小。每次排除已檢查的中點。','基礎組使用閉區間逐步記錄邊界，進階組測空陣列與不存在的值。出口題：用索引 0 至 4 搜尋 8，中點值 7 後如何更新？答案是左界設為 3，再遇 9 時右界設為 2，左界大於右界即停止，找不到 8。']
