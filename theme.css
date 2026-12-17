@@ -26,3 +26,5 @@
 
 .jumpbar{display:none}@media(max-width:1020px){.jumpbar{display:flex;position:sticky;top:0;z-index:3;flex-wrap:wrap;gap:4px;background:var(--paper);padding:5px 0}.jumpbar button{font-size:13px;padding:6px 9px;background:#dfeee7;border-radius:30px}#screen section{scroll-margin-top:54px}html{scroll-padding:10px}}
 @media(max-width:425px){.jumpbar button{font-size:12px;padding:6px 7px}#screen section{scroll-margin-top:92px}}
+.jumpbar button{min-height:44px;min-width:44px}button:focus-visible,a:focus-visible{outline:3px solid #e29425;outline-offset:3px}#content:focus{outline:none}
+@media(max-width:700px){.jumpbar{flex-wrap:nowrap;overflow-x:auto}.jumpbar button{flex-shrink:0}#screen section{scroll-margin-top:62px}}

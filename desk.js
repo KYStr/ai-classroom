@@ -31,10 +31,10 @@ function toast(t){let e=modal.open?$('hint'):$('toast');if(!e)return;e.textConte
 function pop(title,html){modal.innerHTML=`<div class="split"><h2>${esc(title)}</h2>${btn('close','關閉','link','x')}</div><div class="stack">${html}<strong id="hint" role="status"></strong></div>`;if(!modal.open)modal.showModal();lucide.createIcons()}
 function savefile(name,data,type='text/plain;charset=utf-8'){let a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000)}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('已複製')}catch{pop('請手動複製',area('manual','內容',text,8))}}
-let checkpoint=JSON.stringify(S)
+let publicBase=null,checkpoint=JSON.stringify(S)
 async function save(action,refresh=true){
  S.log.unshift({time:new Date().toISOString(),action,id:row()?.id||''});S.log=S.log.slice(0,250)
- try{if(local)rev=(await api('save',{rev,data:S})).rev;else localStorage.setItem(storeKey,JSON.stringify(S));checkpoint=JSON.stringify(S);dirty=false}
+ try{if(local)rev=(await api('save',{rev,data:S})).rev;else await publicSave();checkpoint=JSON.stringify(S);dirty=false}
  catch(e){S=JSON.parse(checkpoint);throw e}
  if(refresh){modal.close();render();toast(action)}
 }
@@ -49,7 +49,7 @@ function render(){
  <main id="content" tabindex="-1">${i&&r?`<div class="head split"><div><span class="kicker">教學工作台　/　0${i}</span><h1>${tabs[i]}</h1></div><label>目前課堂<select id="record">${g.map(x=>`<option value="${esc(x.id)}" ${r.id===x.id?'selected':''}>${esc(x.alias+' · '+x.unit+' R'+roundOf(x)+' · '+x.day.slice(5))}</option>`).join('')}</select></label></div>`:''}<div class="stack" id="screen"></div>
  <footer class="split pageend">${btn('top','回到頂端','link','arrow-up')}<span>柯議翔　/　教學工作流 · AI 協作開發</span><div class="row"><a href="https://kystr.github.io/slide-studio/" target="_blank" rel="noopener">九套互動簡報 ↗</a>${local?'':'<a href="lab/#'+i+'" target="_blank" rel="noopener">初版獨立教具 ↗</a>'}${btn('about','工具與實作','link')}</div></footer></main></div>`
  $('screen').innerHTML=r?[home,assist,office,db,design,workflow,code,team][i]():`<section><h2>建立第一筆教學紀錄</h2><p>使用學員代碼和暱稱，不需要輸入姓名或聯絡資料。</p>${btn('new','新增紀錄','','plus')} ${btn('import','匯入資料')}</section>`
- if(r&&local)$('screen').insertAdjacentHTML('beforeend',platformLinks(i));lucide.createIcons();if(i===4&&r){scale();artCount()};if(i===3&&r)filter();if(i===6&&r)runLab();if(i===7&&r)schedule();if(i&&r)shortcuts()
+ if(r&&local)$('screen').insertAdjacentHTML('beforeend',platformLinks(i));document.querySelectorAll('[data-act^="choose:"]').forEach(b=>{let x=S.rows.find(x=>x.id===b.dataset.act.slice(7));if(x)b.setAttribute('aria-label',b.textContent+' '+x.alias+' '+x.unit+' R'+roundOf(x))});lucide.createIcons();if(i===4&&r){scale();artCount()};if(i===3&&r)filter();if(i===6&&r)runLab();if(i===7&&r)schedule();if(i&&r)shortcuts()
  document.querySelector('nav .on')?.scrollIntoView({block:'nearest',inline:'nearest'});document.title=tabs[i]+' · 程式研習室｜柯議翔'
 }
 const metric=(icon,s,v)=>`<div class="panel metric"><i>${ico(icon)}</i><div><span>${s}</span><b>${v}</b></div></div>`
@@ -138,7 +138,7 @@ function workflow(){
  let r=row(),ok=r.approved&&!warn(r).length;return `<div class="three">${[['01　核對課程',mapped(r)],['02　人工審核',ok?'核准於 '+fmt(r.approved):r.draft?'等待確認':'請先起草'],['03　分流',r.done?'已結案':payload(r).route==='archive'?'歸檔':'加入補練追蹤']].map(([x,y])=>`<section><small>${x}</small><h2>${esc(y)}</h2></section>`).join('')}</div>
  <div class="two"><section class="stack"><div class="split"><h2>${esc(r.alias)} · ${esc(r.audience||'課後')}版</h2>${pill(r)}</div><div class="rule">${esc(source(r))}</div><div class="wrap">${esc(r.draft||'請先按下方「編寫回饋」')}</div>${check(r.draft)}
  <small>聯絡欄留白。完成核准只會更新此工作台。</small><div class="row">${link(1,'編寫回饋')+(ok?btn('closecase',r.done?'重新開啟':'結案','')+btn('reject','撤回核准'):warn(r).length?'<button disabled>修正後才能核准</button>':btn('approve','本人核對無誤，核准',''))}</div>
- ${ok?`<h3>審核事件</h3><pre class="code wrap">${esc(JSON.stringify(payload(r),null,2))}</pre><div class="row">${btn('event','下載課堂紀錄 JSON')+hooks.map(x=>btn('hook:'+x,'確認送至 '+x)).join('')}</div>`:''}
+ ${ok?`<h3>審核事件</h3><small>本機外送成功時會附上平台事件碼、原始事件與 HTTP 回執，可一起下載。試用版只產生本地代碼。</small><pre class="code wrap">${esc(JSON.stringify({...payload(r),...(r.hook?{receipts:r.hook}:{})},null,2))}</pre><div class="row">${btn('event','下載課堂紀錄 JSON')+hooks.map(x=>btn('hook:'+x,'確認送至 '+x)).join('')}</div>`:''}
  </section><section><div class="split"><h2>單元待追蹤</h2>${btn('allQueue','全班未結 '+outstanding().length+' 筆 · '+unique(outstanding().map(x=>x.student)).length+' 人','ghost compact')}</div>${queue()}<h3>最近操作</h3>${S.log.filter(x=>x.id===r.id).slice(0,6).map(x=>`<div class="line"><small>${fmt(x.time)}</small><div>${esc(x.action)}</div></div>`).join('')||'尚無操作'}</section></div>
  <section><h2>Make / Zapier · ${hooks.length?'已設定 '+hooks.join('、'):'離線測試'}</h2><p>篩選 lesson.reviewed 且 route 為 follow_up，以事件碼防止重複建單。外送時識別碼雜湊，前段可比對同筆紀錄，後段區分核准版本。僅附單元、節次、完成狀態與分流，不傳姓名、分數或評語。</p><div class="row">${btn('simulate','測試全班分流')+btn('evidence','查看 Zapier 實測','ghost','file-check')}</div></section>`}
 let trial=false
@@ -157,7 +157,7 @@ async function officeFile(t){
  s.autoFilter='A1:E'+n;let range=`'成績'!B2:B${n}`;b.addRows([[name,'統計'],['總分',{formula:`SUM(${range})`,result:a.sum}],['有效平均',{formula:`IFERROR(ROUND(AVERAGE(${range}),1),"—")`,result:a.avg}],['缺交計零',{formula:`ROUND(SUM(${range})/ROWS(${range}),1)`,result:a.all}],['缺交人數',{formula:`COUNTBLANK(${range})`,result:a.miss}],['補練門檻','低於 70 分，缺交另計']])
  b.addRows([['低於門檻',{formula:`COUNTIF('成績'!C2:C${n},"需補練")`,result:a.low}],['班級',row().group],['回合',roundOf(row())],['上課日',unique(unit().map(x=>x.day)).sort().join('、')]])
  s.addConditionalFormatting({ref:'B2:C'+n,rules:['待補交','需補練','已完成'].map((x,i)=>({type:'expression',formulae:['$C2="'+x+'"'],priority:i+1,style:{fill:{type:'pattern',pattern:'solid',bgColor:{argb:['FFFFDDD9','FFFFE6AF','FFD4F1E4'][i]}}}}))})
- for(let sheet of [s,b]){sheet.columns.forEach((c,i)=>c.width=sheet===b?38:[16,12,15,44,44][i]);sheet.eachRow((r,i)=>{r.height=i===1?32:46;r.eachCell(c=>{c.font={name:'Microsoft JhengHei',bold:i===1,color:{argb:i===1?'FFFFFFFF':'FF163E38'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:i===1?'FF146859':i%2?'FFFFFFFF':'FFE6F5EF'}};c.alignment={vertical:'middle',wrapText:true}})})}
+ for(let sheet of [s,b]){sheet.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:1',horizontalCentered:true};sheet.columns.forEach((c,i)=>c.width=sheet===b?38:[16,12,15,44,44][i]);sheet.eachRow((r,i)=>{r.height=i===1?32:46;r.eachCell(c=>{c.font={name:'Microsoft JhengHei',bold:i===1,color:{argb:i===1?'FFFFFFFF':'FF163E38'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:i===1?'FF146859':i%2?'FFFFFFFF':'FFE6F5EF'}};c.alignment={vertical:'middle',wrapText:true}})})}
  return savefile(name+'.xlsx',await w.xlsx.writeBuffer())}
  if(t==='Word'){
  let {Document,Paragraph,TextRun,Packer}=docx,p=(text,bold=false,size=23)=>new Paragraph({spacing:{after:180},children:[new TextRun({text,bold,size,color:bold?'126353':'213643'})]})
@@ -177,12 +177,12 @@ async function officeFile(t){
 
 function frame(i,edit,ratio){return `<div class="artframe" style="aspect-ratio:1/${ratio}">${poster(i,edit,ratio)}</div>`}
 function design(){
- let [name,title,body,line,image]=visuals[art],e=artSet()[art]||{title,body,line,image}
+ let [name,title,body,line,image]=visuals[art],e=temp('art'+art)||artSet()[art]||{title,body,line,image}
  diagramSteps=e.steps||null;ratio=e.ratio||1.25;return `<section><div class="split"><h2>六款教學設計 · 點選版型</h2><a href="teaching.pdf" target="_blank" rel="noopener">查看匯入 Canva 的六頁原稿 ↗</a>${aiBtn('設計')}</div><div class="three gallery">${visuals.map(([n],i)=>`<button class="${art===i?'active':''}" data-act="art:${i}">${frame(i,artSet()[i],1.25)}<strong>0${i+1}　${n}</strong></button>`).join('')}</div></section>
- <section id="editor" class="pair"><div id="preview">${frame(art,e,ratio)}</div><div class="stack"><h2>${name}</h2><div class="row">${btn('diagram','製作三步圖解','ghost','git-branch')+btn('adopt','帶入本堂挑戰')+btn('adoptPlan','帶入共備內容')+btn('illustrate','換回插圖','link')}</div>${field('title','主標 · 12 字內',e.title,'text','maxlength="60"')+area('body','說明 · 32 字內',e.body,3)+field('line','行動文字 · 19 字內',e.line,'text','maxlength="60"')+select('image','AI 插圖',['電腦','除錯','迴圈'],['電腦','除錯','迴圈'][e.image])+select('size','比例',['直式 4:5','方形 1:1','橫式 16:9'],ratio===1.25?'直式 4:5':ratio===1?'方形 1:1':'橫式 16:9')}<div id="artCount" role="status"></div><div class="row">${btn('png','輸出 PNG','','download')+btn('saveart','儲存設計')+btn('restoreArt','還原','link')}</div></div></section>`}
+ <section id="editor" class="pair"><div id="preview">${frame(art,e,ratio)}</div><div class="stack"><h2>${name}</h2><small>編輯時分版型暫存在分頁，按「儲存設計」保留定稿。</small><div class="row">${btn('diagram','製作三步圖解','ghost','git-branch')+btn('adopt','帶入本堂挑戰')+btn('adoptPlan','帶入共備內容')+btn('illustrate','換回插圖','link')}</div>${field('title','主標 · 12 字內',e.title,'text','maxlength="60"')+area('body','說明 · 32 字內',e.body,3)+field('line','行動文字 · 19 字內',e.line,'text','maxlength="60"')+select('image','AI 插圖',['電腦','除錯','迴圈'],['電腦','除錯','迴圈'][e.image])+select('size','比例',['直式 4:5','方形 1:1','橫式 16:9'],ratio===1.25?'直式 4:5':ratio===1?'方形 1:1':'橫式 16:9')}<div id="artCount" role="status"></div><div class="row">${btn('png','輸出 PNG','','download')+btn('saveart','儲存設計')+btn('restoreArt','還原','link')}</div></div></section>`}
 function scale(){document.querySelectorAll('.artframe article').forEach(a=>a.style.transform='scale('+a.parentElement.clientWidth/1080+')')}
 function artEdit(){return {steps:diagramSteps,title:val('title'),body:val('body'),line:val('line'),ratio,image:$('image').selectedIndex}}
-function preview(){artCount();ratio=[1.25,1,.5625][$('size').selectedIndex];let e=artEdit();$('preview').innerHTML=frame(art,{...e,title:e.title.slice(0,12),body:e.body.slice(0,32),line:e.line.slice(0,19)},ratio);scale()}
+function preview(){artCount();ratio=[1.25,1,.5625][$('size').selectedIndex];let e=artEdit();temp('art'+art,e);$('preview').innerHTML=frame(art,{...e,title:e.title.slice(0,12),body:e.body.slice(0,32),line:e.line.slice(0,19)},ratio);scale()}
 async function png(){
  let a=document.querySelector('#preview article');if(a.querySelector('img'))await a.querySelector('img').decode()
  let data=await htmlToImage.toBlob(a,{width:1080,height:Math.round(1080*ratio),pixelRatio:1,style:{transform:'none',position:'relative'}})
@@ -196,7 +196,7 @@ function runLab(){
  let input=val('arr').replaceAll('，',','),a=input?input.split(',').map(x=>x.trim()?Number(x):NaN):[],init=$('init').selectedIndex,gt=!$('op').selectedIndex
  report='';$('trace').innerHTML='';$('tests').innerHTML='';$('snippet').textContent=''
  if(a.length>50||a.some(x=>!Number.isFinite(x))){$('trace').textContent='限 50 個有限數字，請檢查逗號。';return}
- let trace=[],lines=[...cases,a].map((arr,i)=>{
+ let show=x=>x===null&&val('language')==='Python'?'None':String(x);let trace=[],lines=[...cases,a].map((arr,i)=>{
  let m=arr.length?[0,arr[0],-Infinity][init]:null
  arr.forEach((x,j)=>{let old=m;if(gt?x>m:x<m)m=x;if(i===cases.length)trace.push([j,x,old,m])})
  let expected=arr.length?Math.max(...arr):null
@@ -207,24 +207,24 @@ function runLab(){
  pythonSource=`def maximum(a):\n    if not a:\n        return None\n    best = ${['0','a[0]','float("-inf")'][init]}\n    for x in a:\n        if x ${gt?'>':'<'} best:\n            best = x\n    return best\n\n`+lines.map(x=>`assert maximum(${JSON.stringify(x.arr)}) == ${x.expected??'None'}`).join('\n')
  if(val('language')==='Python')$('snippet').textContent=pythonSource.split('\nassert')[0]
  let fail=lines.filter(x=>!x.ok).sort((a,b)=>a.arr.length-b.arr.length)[0]
- report=`教師測試：最大值 ${lines.length-lines.filter(x=>!x.ok).length}/${lines.length} 通過。輸入 [${a}] 得 ${lines.at(-1).m}。`+(fail?`反例 [${fail.arr}] 預期 ${fail.expected}，得到 ${fail.m}。`:'')
+ report=`教師測試：最大值 ${lines.length-lines.filter(x=>!x.ok).length}/${lines.length} 通過。輸入 [${a}] 得 ${show(lines.at(-1).m)}。`+(fail?`反例 [${fail.arr}] 預期 ${fail.expected}，得到 ${fail.m}。`:'')
  $('trace').innerHTML=table(['索引','輸入','原值','更新後'],trace)
- $('tests').innerHTML=`<p class="rule">${esc(report)}</p>`+table(['輸入','預期','實測'],lines.map(x=>['['+x.arr+']',String(x.expected),`<span class="pill ${x.ok?'':'red'}">${x.m}</span>`]))
+ $('tests').innerHTML=`<p class="rule">${esc(report)}</p>`+table(['輸入','預期','實測'],lines.map(x=>['['+x.arr+']',show(x.expected),`<span class="pill ${x.ok?'':'red'}">${show(x.m)}</span>`]))
 }
 const phases=['暖身','示範','分組實作','互評','出口題'],agents=['教案','審查','統整'],refs=()=>notes.filter(n=>citations().includes(n.id)).map(n=>n.id+' '+n.note).join('\n')
 function sign(){return JSON.stringify([unit().map(x=>[x.id,source(x)]).sort(),citations()])}
 function timing(){return phases.map((x,i)=>phaseName(x)+planM[i]+' 分').join('、')}
 function currentPlan(){let p=S.plans[courseKey()];return p?.key===sign()?p:null}
 function team(){
- let r=row(),p=currentPlan();planM=p?.times||[10,35,50,15,10]
+ let r=row(),draft=temp('plan'),p=draft?.key===sign()?draft:currentPlan();planM=p?.times||[10,35,50,15,10]
  return `<section class="stack"><div class="split"><h2>19:00 – 21:00　${esc(r.unit)}</h2>${btn('library','選取講義')}</div><p>${esc(brief())}</p><div class="row">${phases.map((x,i)=>field('min'+i,phaseName(x),planM[i],'number','min="1" max="116" style="width:95px"')).join('')}</div><div id="schedule"></div><div class="wrap">${esc(refs()||'尚未附加講義。可從學生資料庫下方搜尋教師筆記。')}</div><div class="row">${btn('plan','依現況編排','')+aiBtn('教案')+btn('example','看三次模型交接','link')}</div></section>
  ${scaffold()}<div class="three">${agents.map((t,i)=>`<section class="stack"><h2>0${i+1}　${t}</h2>${area('agent'+i,['設計輸入與預期','找反例與風險','修訂後的驗收題'][i],p?.parts[i]||'',9)}</section>`).join('')}</div>
- <section><div class="split"><div><h2>${p?.ok?'教師已核定':'等待教師驗收'}</h2><p>檢查分組、時間、題目與答案。成績或引用改變後須重新共備。</p></div><div class="row">${btn('accept','核定並儲存','')+btn('lesson','匯出教案')+link(4,'設計教材','link')}</div></div></section>`}
+ <section><div class="split"><div><h2 id="planState">${p?.ok?'教師已核定':'等待教師驗收'}</h2><p>檢查分組、時間、題目與答案。成績或引用改變後須重新共備。</p></div><div class="row">${btn('accept','核定並儲存','')+btn('lesson','匯出教案')+link(4,'設計教材','link')}</div></div></section>`}
 function schedule(){
  planM=phases.map((_,i)=>+val('min'+i));let total=planM.reduce((a,b)=>a+b,0),ok=total===120&&planM.every(n=>n>0&&Number.isInteger(n)),t=1140,time=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
  $('schedule').innerHTML=ok?`<div class="rule">${phases.map((x,i)=>time(t)+'–'+time(t+=planM[i])+' '+phaseName(x)).join('　')}</div>`:`<div class="alert">${planM.map((v,i)=>v>0&&Number.isInteger(v)?'':phases[i]+' 應為正整數。').join('')}${total===120?'':'目前 '+total+' 分，請調到 120 分鐘。'}</div>`;return ok}
 function planText(){return brief()+'\n全程 120 分鐘。零分是有效成績，缺交另列。\n'+timing()+'\n'+unique(unit().map(x=>x.tests).filter(Boolean)).join('\n')+'\n'+refs()}
-function putPlan(parts,ok=false){if(ok&&(/(?:總時數|總計|教學時數|共)\s*[：:]?\s*(?!120\s*分)\d+\s*分/.test(parts[2])||/分數\s*>\s*0(?!\d)/.test(parts[2])))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');S.plans[courseKey()]={parts,times:planM,ok,key:sign()};return save(ok?'已核定共備教案':'已建立教案草稿')}
+async function putPlan(parts,ok=false){if(ok&&(/(?:總時數|總計|教學時數|共)\s*[：:]?\s*(?!120\s*分)\d+\s*分/.test(parts[2])||/分數\s*>\s*0(?!\d)/.test(parts[2])))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');S.plans[courseKey()]={parts,times:planM,ok,key:sign()};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
 function plan(){
  let x=row(),special=lessons[x.unit];if(special)return putPlan([special[0]+' 先做「'+x.next+'」。',special[1]+(stats(unit()).miss?' 缺交者先確認先前作品。':''),special[2].replace('進階組',unit().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')+' '+timing()+'。'+refs()])
  let arr=x.unit.includes('陣列')
@@ -289,13 +289,13 @@ async function action(k,id){
  case 'approve':if(unmatched(r,r.draft).length){pop('逐句核對新增內容',`<p>下列語句不同於模板，請先核對原始紀錄。</p><p>${esc(source(r))}</p>${unmatched(r,r.draft).map(t=>`<label class="row"><input type="checkbox" class="evidence" style="width:auto">${esc(t)}</label>`).join('')}${btn('verified','已核對每句，核准','')}`);break}
  case 'verified':if(document.querySelector('.evidence:not(:checked)'))throw Error('請逐句確認');if(warn(r).length)throw Error(warn(r).join('、'));r.approved=new Date().toISOString();return save('已核准')
  case 'closecase':r.done=!r.done;return save(r.done?'追蹤結案':'重新開啟')
- case 'event':if(r.approved)savefile('課堂紀錄.json',JSON.stringify({...payload(r),student:r.student,course:mapped(r),day:r.day,stop:r.stop,feedback:r.draft,contact:''},null,2));break
+ case 'event':if(r.approved)savefile('課堂紀錄.json',JSON.stringify({...payload(r),receipts:r.hook||{},student:r.student,course:mapped(r),day:r.day,stop:r.stop,feedback:r.draft,contact:''},null,2));break
  case 'guess':$('why').innerHTML=`<p>${val('guess').replace(/[\[\]\s]/g,'').replaceAll('，',',')==='0,1,2'?'正確':'再看一次內圈的起點'}。Notion AI 回答 [0,1,2]，以 Python 實跑相符。</p>${table(['i','j','i+j'],[[0,0,0],[0,1,1],[1,1,2]])}`;break
  case 'notion':notionExample();break
  case 'evidence':pop('Zapier 草稿 · 實測紀錄',`<p>測試環境為 Zapier 的停用草稿。沒有向家長發送任何訊息。</p><div class="rule">Catch Hook → 限定 lesson.reviewed → 限定 follow_up → 依 EventID 尋找 → 已存在則略過 → 否則寫入 Zapier Tables</div>${table(['輪次','EventID','結果','累計'],[['第一次','DEMO-ARRAY-013','新增待補練',1],['重播','DEMO-ARRAY-013','略過新增',1]])}<p>第一次檢查發現 Lesson 送來數字 13，原流程只收文字。調整型別後，用陣列示範在實表確認去重。這裡可以用同樣的篩選規則離線重播。</p>${btn('simulate','開啟重播','')}`);break
  case 'simulate':pop('離線試跑 · 未外送',dryRun()+table(['學生','單元','結果'],group().map(x=>[esc(x.alias),esc(x.unit),!x.approved?'等待核准':payload(x).route])));break
  case 'hook':pop('傳送至 '+id,`<p>請核對單元不含個資。僅傳以下欄位。</p><pre class="wrap">${esc(JSON.stringify({...payload(r),event:'外送時雜湊'},null,2))}</pre>${btn('deliver:'+id,'確認傳送','')}`);break
- case 'deliver':let res=await api('hook',{target:id,rev,id:r.id});return save(id+' 已接收 '+res.event.slice(-12))
+ case 'deliver':let res=await api('hook',{target:id,rev,id:r.id});(r.hook??={})[id]={event:res.event,local:payload(r).event,status:res.status};return save(id+' 已接收 '+res.event.slice(-12))
  case 'office':return officeFile(id)
  case 'zero':trial=!trial;render();break
  case 'math':$('math').innerHTML='<p>65 + 70 + 45 + 55 + 85 ＝ 320。補充總分、要求寫出分母後，Gemini 修正為 320 ÷ 5 ＝ 64，320 ÷ 6 ≈ 53.3。低於 70 分的是 45、55、65，缺交獨立處理。</p>';break
@@ -305,8 +305,8 @@ async function action(k,id){
  case 'art':art=+id;render();$('editor').scrollIntoView();break
  case 'adopt':case 'adoptPlan':let t=k==='adopt'?r.next:currentPlan()?.parts[2];if(!t)throw Error('請先在教案共備建立內容');$('title').value=r.unit+'挑戰';$('line').value=k==='adopt'?'下次上課　帶來測試結果':'課堂任務　預測後再驗證';diagramSteps=null;$('image').selectedIndex=r.unit.includes('迴圈')?2:r.unit.includes('陣列')?1:0;preview();let sentences=t.split(/[。！？\n；]/).map(x=>x.trim()).filter(x=>x&&x.length<=32);if(t.length>32||k==='adoptPlan'){pop('選一句作為圖卡說明',select('sentence','完整短句',['本堂挑戰：'+r.unit,...sentences],sentences[0])+'<details><summary>查看原稿</summary><p class="wrap">'+esc(t)+'</p></details>'+area('rewrite','或自行濃縮，限 32 字',sentences[0]||'',3)+btn('sentence','帶入短句','')+btn('rewrite','使用自訂內容'));break}$('body').value=t;preview();break
  case 'sentence':case 'rewrite':if(!val(k)||val(k).length>32)throw Error('請濃縮到 32 字內');$('body').value=val(k);modal.close();preview();break
- case 'restoreArt':delete artSet()[art];return save('已還原設計')
- case 'saveart':validateArt();artSet()[art]=artEdit();return save('設計已儲存')
+ case 'restoreArt':temp('art'+art,null);delete artSet()[art];return save('已還原設計')
+ case 'saveart':validateArt();artSet()[art]=artEdit();await save('設計已儲存',false);temp('art'+art,null);render();toast('設計已儲存');break
  case 'png':validateArt();return png()
  case 'studentCase':studentCase();break
  case 'judge':judge();break
@@ -326,7 +326,7 @@ async function action(k,id){
  }
 }
 document.addEventListener('click',async e=>{
- let b=e.target.closest('[data-act]');if(!b||busy)return
+ if(e.target.closest('.skip')){e.preventDefault();$('content').focus();$('content').scrollIntoView();return}let b=e.target.closest('[data-act]');if(!b||busy)return
  busy=true;b.disabled=true
  try{await action(...b.dataset.act.split(':'))}catch(err){toast(err.message)}finally{busy=false;b.disabled=false}
 })
@@ -345,14 +345,14 @@ document.addEventListener('input',e=>{
  if(id==='draft'){cacheDraft(value);$('check').innerHTML=check(value)}
  if(['title','body','line','image','size'].includes(id)){preview()}
  if(['arr','init','op','language'].includes(id))runLab()
- if(id.startsWith('min'))schedule()
+ if(id.startsWith('min'))schedule();if(/^min[0-4]$|^agent[012]$/.test(id)){temp('plan',{times:planM,key:sign(),parts:agents.map((_,i)=>$('agent'+i).value),ok:false});if($('planState'))$('planState').textContent='已暫存，待核定'}
 })
 window.addEventListener('resize',scale)
 window.addEventListener('hashchange',()=>{trial=false;modal.close();render();window.scrollTo(0,0)})
 async function boot(){
  ;[notes,examples]=await Promise.all(['notes','examples'].map(x=>fetch(x+'.json').then(r=>r.json())))
  if(local){let d=await api('load');rev=d.rev;hooks=d.hooks;platforms=d.links||{};S=d.data||demo()}
- else S=JSON.parse(localStorage.getItem(storeKey)||'null')||demo()
+ else {publicBase=localStorage.getItem(storeKey);S=JSON.parse(publicBase||'null')||demo()}
  checkpoint=JSON.stringify(S);render()
 }
 boot().catch(e=>$('root').textContent='開啟失敗，請重新整理。'+e.message)
@@ -500,4 +500,20 @@ function shortcuts(){
  let labels={1:['寫回饋','核對原文','找錯'],2:['週報','分組','趨勢','驗算'],3:['名冊','個人軌跡','本堂','知識庫'],4:['版型','編輯器'],5:['核對','核准','分流','回饋','待追蹤','重播'],6:['實驗','測試'],7:['時程','分組','教案','審查','統整','核定']}[page]
  $('screen').insertAdjacentHTML('afterbegin',`<div class="jumpbar" aria-label="頁內捷徑">${sections.map((x,i)=>btn('jump:'+i,labels[i]||'私人檔案','link')).join('')}</div>`)
 }
+
+
+function temp(key,data){
+ let id='studio-edit-'+key+courseKey()
+ if(data===null)sessionStorage.removeItem(id)
+ else if(data!==undefined)sessionStorage.setItem(id,JSON.stringify(data))
+ else return JSON.parse(sessionStorage.getItem(id)||'null')
+}
+async function publicSave(){
+ let write=()=>{
+  if(localStorage.getItem(storeKey)!==publicBase)throw Error('另一分頁已更新，未覆寫。請重新整理，暫稿保留在此分頁。')
+  let next=JSON.stringify(S);localStorage.setItem(storeKey,next);publicBase=next
+ }
+ if(navigator.locks)await navigator.locks.request(storeKey,write);else write()
+}
+window.addEventListener('storage',e=>{if(!local&&e.key===storeKey)toast('其他分頁已更新。請重新整理以取得新資料。')})
 
