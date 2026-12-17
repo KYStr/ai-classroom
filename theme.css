@@ -28,3 +28,4 @@
 @media(max-width:425px){.jumpbar button{font-size:12px;padding:6px 7px}#screen section{scroll-margin-top:92px}}
 .jumpbar button{min-height:44px;min-width:44px}button:focus-visible,a:focus-visible{outline:3px solid #e29425;outline-offset:3px}#content:focus{outline:none}
 @media(max-width:700px){.jumpbar{flex-wrap:nowrap;overflow-x:auto}.jumpbar button{flex-shrink:0}#screen section{scroll-margin-top:62px}}
+@media(max-width:700px){header .row:last-child{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto}header #class{min-width:0;max-width:100%;width:100%;padding-right:16px}.head select{padding-right:15px}}
