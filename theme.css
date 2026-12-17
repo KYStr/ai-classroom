@@ -63,3 +63,6 @@
 #editor .art-proof{display:flex;align-items:center;justify-content:space-between;gap:8px}#editor #preview{width:58%;max-width:195px}#editor .art-proof button{flex:1;padding:8px 3px}
 #editor .stack{gap:8px}#editor .stack .row{gap:5px}}
 
+
+@media(max-width:700px){#editor .art-proof{display:grid;grid-template-columns:1fr;justify-items:center}#editor #preview{width:100%;max-width:min(100%,42vh)}#editor .art-proof button{width:100%}}
+
