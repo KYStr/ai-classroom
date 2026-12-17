@@ -15,7 +15,7 @@ function warn(r,d=r.draft){
  let a=[];if(!r.complete&&!r.stop)a.push('未完成需要填寫停留章節');if(!r.proof||!r.next)a.push('缺少驗收證據或下一步');if(mapped(r).includes('超出'))a.push('請修正總節次');if(r.mode==='實體'&&!r.brain)a.push('實體課缺少動腦紀錄')
  if(!d?.trim())a.push('尚未建立回饋');else{
  if(r.mode==='線上'&&d.includes('動腦時間'))a.push('線上課不可包含動腦時間')
- if(!r.complete&&(!d.replaceAll(" ","").includes(r.stop.replaceAll(" ",""))||/已(經)?完成|全部完成/.test(d)))a.push('未完成章節與文字不符')
+ if(!r.complete&&(!d.replaceAll(" ","").includes(r.stop.replaceAll(" ",""))||/(?:全部|全數|整堂課|課程|本課|本堂課|本單元)(?:已經?|都)?完成|已(?:經)?完成(?:了)?(?:本堂|整堂|所有|全部|整個|課程|本課|本單元|整份|[。！!，,]|$)/.test(d)))a.push('未完成章節與文字不符')
  if(r.score===null&&/\d+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
  let nums=s=>s.match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d.split(/([。！？\n])/).map(s=>/建議|下次|挑戰|請|可以|試著|在家|不妨/.test(s)?s.replace(/\d+(?:\.\d+)?\s*(?:分鐘|小時|秒鐘|秒|次|組|題|天|週)/g,''):s).join(' ')).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
  let scores=Array.from(d.normalize('NFKC').matchAll(/(-?\d+(?:\.\d+)?)\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)/g),m=>Number(m[1]))
@@ -95,7 +95,7 @@ function commit(){
  for(let k of 'group student alias day unit mode level proof next stop brain'.split(' '))r[k]=val(k)
  if(r.mode==='線上')r.brain='';if(r.complete)r.stop=''
  if(!$('score').validity.valid)throw Error('成績最多一位小數')
- if(editing&&(editing.student!==r.student||editing.group!==r.group))throw Error('既有紀錄不允許改派學生或跨班，請新增紀錄。');let rows=[r,...S.rows.filter(x=>x!==editing)];validateAll(rows);if(editing){forgetDraft(editing);remember(editing);r.history=editing.history;r.tests=r.unit===editing.unit&&roundOf(r)===roundOf(editing)&&r.lesson===editing.lesson?editing.tests:'';if(r.tests)r.lab=editing.lab}S.rows=rows;pick(r.id);return save('已儲存課堂紀錄')
+ if(editing&&JSON.stringify(flat(r))===JSON.stringify(flat(editing))){modal.close();toast('未更動欄位，已保留原稿與審核狀態');return}if(editing&&(editing.student!==r.student||editing.group!==r.group))throw Error('既有紀錄不允許改派學生或跨班，請新增紀錄。');let rows=[r,...S.rows.filter(x=>x!==editing)];validateAll(rows);if(editing){forgetDraft(editing);remember(editing);r.history=editing.history;r.tests=r.unit===editing.unit&&roundOf(r)===roundOf(editing)&&r.lesson===editing.lesson?editing.tests:'';if(r.tests)r.lab=editing.lab}S.rows=rows;pick(r.id);return save('已儲存課堂紀錄')
 }
 const csvHead='課堂紀錄,學生代碼,班級,上課日期,單元,成績,追蹤狀態,形式,節次,驗收證據,下一步,聯絡欄,識別碼,級別,進度,停留章節,動腦觀察,評量回合'.split(',')
 function flat(x){return [x.alias+' · '+x.unit,x.student,x.group,x.day,x.unit,x.score??'',statusOf(x),x.mode,'L'+x.lesson,x.proof,x.next,'',x.id,x.level,x.complete?'已完成':'未完成',x.stop,x.brain,roundOf(x)]}
@@ -189,7 +189,7 @@ async function png(){
  if(!data)throw Error('圖檔未就緒');savefile(visuals[art][0]+'.png',data)
 }
 const cases=[[-2,-9,-6],[-8],[],[0],[4,4],[3,9,-2],[2,1]]
-function code(){return `<div class="two"><section class="stack"><div class="rule">${esc(row().alias+' · '+row().unit+' R'+roundOf(row()))}　${arrayUnit()?'　最大值與初始值':'　目前單元'}</div>${otherLab()}<h2>${arrayUnit()?'反例實驗':'延伸教材'} · 最大值為何是零？</h2><div class="row">${btn('studentCase','作品判讀練習','ghost','scan-search')+btn('exercise:迴圈','迴圈邊界實驗')+btn('exercise:函式','函式回傳實驗')}</div><p>規格是傳回陣列中最大的數，空陣列在 Python 回傳 None，在 JavaScript 回傳 null。改變起點和比較方向，觀察每一次更新。</p>${field('arr','十進位整數 · 逗號分隔，留空代表空陣列',row().lab?.input??'-7,-3,-10')}<div class="pair">${select('init','初始值',['0','第一項','負無限大'],row().lab?.init||'0')+select('op','更新條件',['大於','小於'],row().lab?.op||'大於')}</div>${select('language','程式語言',['Python','JavaScript'],row().lab?.language||'Python')}<pre class="code wrap" id="snippet"></pre><div id="trace"></div><div class="row">${btn('fix','套用修正')+btn('js','JavaScript＋測試')+btn('python','Python＋測試')+aiBtn('除錯')}</div></section>
+function code(){return `<div class="two"><section class="stack"><div class="rule">${esc(row().alias+' · '+row().unit+' R'+roundOf(row()))}　${arrayUnit()?'　最大值與初始值':'　目前單元'}</div>${otherLab()}<h2>${arrayUnit()?'反例實驗':'延伸教材'} · 最大值為何是零？</h2><div class="row">${btn('studentCase','作品判讀練習','ghost','scan-search')+btn('exercise:迴圈','迴圈邊界實驗')+btn('exercise:函式','函式回傳實驗')}</div><p>規格是傳回陣列中最大的數，空陣列在 Python 回傳 None，在 JavaScript 回傳 null。改變起點和比較方向，觀察每一次更新。</p>${field('arr','十進位整數 · 逗號分隔，留空代表空陣列',labState()?.input??'-7,-3,-10')}<div class="pair">${select('init','初始值',['0','第一項','負無限大'],labState()?.init||'0')+select('op','更新條件',['大於','小於'],labState()?.op||'大於')}</div>${select('language','程式語言',['Python','JavaScript'],labState()?.language||'Python')}<pre class="code wrap" id="snippet"></pre><div id="trace"></div><div class="row">${btn('fix','套用修正')+btn('js','JavaScript＋測試')+btn('python','Python＋測試')+aiBtn('除錯')}</div></section>
  <section><h2>自動測試</h2><div id="tests"></div><p>先拿單一負數找出最小反例。測試是教師準備的教材，學生是否完成須另行觀察。</p>${arrayUnit()?btn('attach','附到 '+row().alias+' 的紀錄並重審',''):'<div class="alert">這是陣列延伸題。切換到陣列課後才能附加。</div>'}<div class="rule">已存快照　${esc(row().tests||'尚未附加')}</div><small>附加時保留舊稿供比對，取消原核准。</small>${link(1,'寫回饋','link')}</section></div>`}
 let report,snippet,pythonSource
 function runLab(){
@@ -314,13 +314,13 @@ async function action(k,id){
  case 'exercise':exercise(id);break
  case 'execute':exerciseExercise();break
  case 'attachExtra':if(!r.unit.includes(problem))throw Error('本堂為 '+r.unit+'，不可將'+problem+'測試附入。請切換目前課堂。');if(!extraResult||extraKey!==JSON.stringify([row().id,problem,val('val'),val('variant')]))throw Error('請依目前輸入重新測試');clearDraft(r);r.tests=extraResult;return save('已附教師測試，舊稿可比對')
- case 'fix':$('init').selectedIndex=1;$('op').selectedIndex=0;runLab();break
+ case 'fix':$('init').selectedIndex=1;$('op').selectedIndex=0;cacheLab();runLab();break
  case 'python':case 'js':case 'attach':if(!report)throw Error('請修正輸入');if(k==='js')return savefile('maximum.js',snippet);if(k==='python')return savefile('maximum.py',pythonSource);if(!arrayUnit())throw Error('目前為 '+r.unit+'，請先切換到陣列課或選擇符合單元的實驗。');clearDraft(r);r.lab={language:val('language'),input:val('arr'),init:val('init'),op:val('op')};r.tests=report;return save('已附教師測試，請重新撰寫回饋')
  case 'plan':if(currentPlan()||temp('plan')?.parts.some(Boolean))return pop('保留目前教案？',`<p>重新編排會產生新草稿。舊版本可透過「取回先前教案」還原。</p>${btn('replacePlan','保留舊版並重新編排','')}`);return plan()
  case 'replacePlan':return plan()
  case 'previousPlan':{let old=temp('previous');if(!old||old.key!==sign())throw Error('先前版本的課堂依據已更新');planM=old.times;old.times.forEach((t,i)=>$('min'+i).value=t);return putPlan(old.parts,old.ok)}
  case 'accept':return putPlan(agents.map((_,i)=>val('agent'+i)),true)
- case 'lesson':let p=currentPlan();if(!p?.ok||!schedule()||JSON.stringify(p.times)!==JSON.stringify(planM)||p.parts.some((x,i)=>x!==val('agent'+i)))throw Error('請先核定目前教案');savefile(r.unit+'共備.md',planText()+'\n'+rubric().map(x=>x.join('　')).join('\n')+'\n'+p.parts.map((x,i)=>'## '+agents[i]+'\n'+x).join('\n'));break
+ case 'lesson':let p=currentPlan();if(p)validateTimes(p.parts);if(!p?.ok||!schedule()||JSON.stringify(p.times)!==JSON.stringify(planM)||p.parts.some((x,i)=>x!==val('agent'+i)))throw Error('請先核定目前教案');savefile(r.unit+'共備.md',planText()+'\n'+rubric().map(x=>x.join('　')).join('\n')+'\n'+p.parts.map((x,i)=>'## '+agents[i]+'\n'+x).join('\n'));break
  case 'ai':ask(id);break
  case 'example':archive('教案');break
  case 'send':return generate()
@@ -348,7 +348,7 @@ document.addEventListener('input',e=>{
  if(id==='find')hits()
  if(id==='draft'){cacheDraft(value);$('check').innerHTML=check(value)}
  if(['title','body','line','image','size'].includes(id)){preview()}
- if(['arr','init','op','language'].includes(id))runLab()
+ if(['arr','init','op','language'].includes(id)){cacheLab();runLab()}
  if(id.startsWith('min'))schedule();if(/^min[0-4]$|^agent[012]$/.test(id)){temp('plan',{times:planM,key:sign(),parts:agents.map((_,i)=>$('agent'+i).value),ok:false});if($('planState'))$('planState').textContent='已暫存，待核定'}
 })
 window.addEventListener('resize',scale)
@@ -421,7 +421,7 @@ function roundOf(x){return x.round??1}
 function draftKey(x,k){return 'studio-edit-'+x.id+'-'+k}
 function cacheDraft(t){sessionStorage.setItem(draftKey(row(),role),JSON.stringify({key:source(row()),text:t}))}
 function workingDraft(r){let d=JSON.parse(sessionStorage.getItem(draftKey(r,role))||'null');return d?.key===source(r)?d.text:r[role]||feedback(r)}
-function forgetDraft(x){for(let k of ['家長','學生']){sessionStorage.removeItem(draftKey(x,k));sessionStorage.removeItem(draftKey(x,k)+'-undo')}}
+function forgetDraft(x){sessionStorage.removeItem('studio-edit-lab'+x.id);for(let k of ['家長','學生']){sessionStorage.removeItem(draftKey(x,k));sessionStorage.removeItem(draftKey(x,k)+'-undo')}}
 function clearTemporary(){Object.keys(sessionStorage).filter(k=>k.startsWith('studio-edit-')).forEach(k=>sessionStorage.removeItem(k))}
 
 
@@ -523,6 +523,11 @@ window.addEventListener('storage',e=>{if(!local&&e.key===storeKey)toast('其他�
 
 
 function validateTimes(parts){
+ const total=/(?:總(?:教學|課程|上課)?(?:時數|時長|時間|長度|計|共|共計)|合(?:計|共)|加總|全(?:程|課|堂)|共計?|課程(?:長度|時數|時間)|教學時數|時長|時數|整堂課|預計用時|預計耗時|總長|共需|共用|總計需時|一共|總和|本節課|本堂課|課長|耗時|總課時)[約為是需共計:\s]*(\d+(?:\.\d+)?)\s*(小時|分鐘|分(?!數|組|別|配|析)|minutes?|mins?|hours?|hrs?)/gi
+ for(let part of parts){
+ let normalized=part.normalize('NFKC').replaceAll('兩小時','2小時').replaceAll('二小時','2小時').replace(/[*_]/g,'')
+ for(let [,amount,u] of normalized.matchAll(total))if(Number(amount)*(/^(?:小時|h)/i.test(u)?60:1)!==120)throw Error('文稿中的總時數與課表不符，請刪除重複的時數或改成 120 分鐘。')
+ }
  let re=/(暖身|示範|實作|互評|師生核對|出口題)\s*[（(:：]?\s*(\d+)\s*分/g
  for(let part of parts)for(let [,name,n] of part.matchAll(re)){
   let i=['暖身','示範','實作','互評','出口題'].indexOf(name==='師生核對'?'互評':name)
@@ -545,4 +550,8 @@ function useLine(t){
  diagramSteps=null;$('image').selectedIndex=row().unit.includes('迴圈')?2:row().unit.includes('陣列')?1:0
  $('body').value=t;preview()
 }
+
+
+function labState(){return JSON.parse(sessionStorage.getItem('studio-edit-lab'+row().id)||'null')||row().lab}
+function cacheLab(){sessionStorage.setItem('studio-edit-lab'+row().id,JSON.stringify({input:$('arr').value,init:val('init'),op:val('op'),language:val('language')}))}
 
