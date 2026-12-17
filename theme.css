@@ -53,3 +53,4 @@
 }
 @container (max-width:360px){#trace td,#trace th{padding-inline:2px;font-size:13px}}
 
+@media(max-width:385px){#screen table:not(#trace table) td,#screen table:not(#trace table) th{padding-inline:4px}}

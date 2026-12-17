@@ -3,12 +3,12 @@ const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,
 const tabs=['工作總覽','課後回饋','班級週報','學生資料庫','教材設計','紀錄審核','程式實驗室','教案共備'],icons=['layout-dashboard','messages-square','chart-column','library-big','palette','workflow','square-terminal','network']
 const local=!!document.body.dataset.session,storeKey='kystr-v3',demo=()=>({rows:structuredClone(SEED),log:[],plans:{},arts:{},limit:70,picks:[]})
 let platforms={},S=demo(),rev=0,hooks=[],cur='S02-2',mode='table',fil='全部',query='',art=0,ratio=1.25,role='家長',notes=[],examples={},clockTimer,notifyTimer,busy=false,planM=[10,35,50,15,10],page=0,lab=0,playing=false,dirty=false
-const modal=$('modal'),row=()=>S.rows.find(x=>x.id===cur)||S.rows[0],group=()=>S.rows.filter(x=>x.group===row()?.group),mine=()=>group().filter(x=>x.student===row()?.student).sort((a,b)=>a.day.localeCompare(b.day)),unit=()=>group().filter(x=>x.unit===row()?.unit&&roundOf(x)===roundOf(row())),active=()=>unit().filter(x=>latest(x)&&!x.done&&statusOf(x)!=='已完成')
+const modal=$('modal'),row=()=>S.rows.find(x=>x.id===cur)||S.rows[0],group=()=>S.rows.filter(x=>x.group===row()?.group),mine=()=>group().filter(x=>x.student===row()?.student).sort((a,b)=>a.day.localeCompare(b.day)||a.lesson-b.lesson||roundOf(a)-roundOf(b)),unit=()=>group().filter(x=>x.unit===row()?.unit&&roundOf(x)===roundOf(row())),active=()=>unit().filter(x=>latest(x)&&!x.done&&statusOf(x)!=='已完成')
 function statusOf(r){return r.score===null?'待補交':r.score<S.limit?'需補練':!r.complete?'進行中':'已完成'}
 function pill(r){let x=statusOf(r);return `<span class="pill ${x==='待補交'?'red':x==='已完成'?'':'warn'}">${x}</span>`}
 function stats(rows){let a=rows.filter(x=>x.score!==null),tenths=a.reduce((a,x)=>a+Math.round(x.score*10),0),average=n=>n?Math.floor((tenths*2+n)/(2*n))/10:'—';return {n:a.length,sum:tenths/10,avg:average(a.length),all:average(rows.length),miss:rows.length-a.length,low:a.filter(x=>x.score<S.limit).length}}
 function mapped(r){let a={初階:['Scratch 實戰','Scratch 菁英'],中階:['Python 程式開發','Python 程式進階','JavaScript 程式開發'],高階:['HTML5 網頁程式開發','網路與資料庫應用','演算法研究與應用']}[r.level];return r.mode==='實體'?'實體課 L'+r.lesson:(a?.[Math.floor((r.lesson-1)/15)]||'超出映射範圍')+' L'+((r.lesson-1)%15+1)}
-function source(r){return `單元：${r.unit}，節次 L${r.lesson}，教材：${mapped(r)}，進度：${r.complete?'已完成':'未完成，停在'+r.stop}。${r.score===null?'缺交，分數未知。':r.score+' 分。'}驗收：${r.proof} ${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''} 下一步：${r.next}。${r.tests}`}
+function source(r){return `單元：${r.unit}，節次 L${r.lesson}，教材：${mapped(r)}，進度：${r.complete?'已完成':'未完成，停在'+r.stop}。${r.score===null?'缺交，分數未知。':r.score+' 分。'}驗收：${r.proof} ${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''} 下一步：${punctuate(r.next)}${r.tests}`}
 function brief(){let a=stats(unit());return `${row().unit}單元共 ${unit().length} 人。有效成績 ${a.n} 筆，總分 ${a.sum}，${a.n?'平均 '+a.avg:'尚無實繳，無法計算平均'}。缺交 ${a.miss} 人，低於 ${S.limit} 分 ${a.low} 人。${a.miss?'請先核對缺交原因。':''}${a.low?'補練任務：'+unique(unit().filter(x=>x.score!==null&&x.score<S.limit).map(x=>assignment(x))).slice(0,3).join('、')+'。':!a.n?'先取得作品，再評估練習需求。':unit().some(x=>x.score!==null&&!x.complete)?'先補完作品，再核對達標情形。':a.miss?'僅已繳且達標者可安排延伸任務。':'請安排進階挑戰。'}`}
 function feedback(r){if(role==='學生')return `這堂「${r.unit}」${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。你目前的紀錄是「${r.proof}」${r.score===null?'請先補交作品，再一起核對結果。':'練習得分 '+r.score+' 分。'}\n下次挑戰：${punctuate(assignment(r))}\n自我檢核：${selfCheck(r)}${r.tests?'\n教師示範：'+r.tests:''}`;return `${role==='家長'?'家長您好，這堂':'這堂'}「${r.unit}」課程${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。${punctuate(r.proof)}${r.score===null?'這次作業尚未繳交，待收到作品後再評估。':'本次練習為 '+r.score+' 分。'}${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''}\n${role==='家長'?'在家可以請孩子試試看':'下次請你試試看'}：${punctuate(assignment(r))}${r.tests?'\n備課參考（教師示範，未評定學生）：'+r.tests:''}`}
 function practiceText(s){
@@ -168,7 +168,7 @@ function assist(){
  <div class="row">${btn('compare','並排比較','ghost','columns-2')+btn('template','依紀錄起草','ghost','pen-line')+aiBtn(role)+btn('prompt','複製 Gemini 提示詞','link')}</div>
  ${area('draft','可編輯草稿 · 依對象暫存在此分頁',workingDraft(r),8)}<div id="check">${check(workingDraft(r))}</div>
  <div class="row">${btn('draft','儲存並送內部審核','','check')+btn('copy','複製草稿')+link(5,'檢查佇列','link')}</div><div id="undoDraft" ${sessionStorage.getItem(draftKey(r,role)+'-undo')?'':'hidden'}>${btn('undoDraft','取回替換前的草稿','ghost','undo-2')}</div>${historyBox(r)}<small>每次只送審目前版本，不會自動聯絡家長。</small></section>
- <section><div class="split"><h2>核對原始紀錄</h2>${btn('edit','修正')}</div><p>${esc(source(r))}</p>${mine().filter(x=>x.day<r.day).map(x=>`<div class="line"><small>${esc(x.day+' · '+x.unit)}</small><p>${esc(x.proof)}</p></div>`).join('')}${link(6,'建立測試證據')}</section></div>
+ <section><div class="split"><h2>核對原始紀錄</h2>${btn('edit','修正')}</div><p>${esc(source(r))}</p>${mine().filter(x=>x.day<r.day||x.day===r.day&&x.unit===r.unit&&roundOf(x)<roundOf(r)).map(x=>`<div class="line"><small>${esc(x.day+' · '+x.unit+' R'+roundOf(x))}</small><p>${esc(x.proof)}</p></div>`).join('')}${link(6,'建立測試證據')}</section></div>
  <section><h2>試著找出 AI 的錯誤</h2><p>在缺交學生的草稿填入「這次拿到 90 分」，查看送審前的警示。也可以比較同一筆課堂觀察寫給家長和學生的語氣。</p>${btn('bad','插入錯誤範例')} ${link(2,'看 Gemini 的週報錯例','link')}</section>`}
 function check(t){let a=warn(row(),t),extra=unmatched(row(),t);return (extra.length?`<div class="alert">以下句子與原始模板不同，請逐句確認依據。新增的觀察請先寫入驗收證據。<ul>${extra.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:'')+(a.length?`<div class="alert">${esc(a.join(' ｜ '))}</div>`:'<span class="pill">基本規則通過 · 仍需逐句核對</span>')}
 function setDraft(t){let prev=$('draft').value;if(prev&&prev!==t){sessionStorage.setItem(draftKey(row(),role)+'-undo',prev);$('undoDraft').hidden=false}$('draft').value=t;cacheDraft(t);$('check').innerHTML=check(t);dirty=true}
@@ -221,7 +221,13 @@ function design(){
  let [name,title,body,line,image]=visuals[art],e=temp('art'+art)||artSet()[art]||{title,body,line,image}
  diagramSteps=e.steps||null;ratio=e.ratio||1.25;return `<section><div class="split"><h2>六款教學設計 · 點選版型</h2><a href="teaching.pdf" target="_blank" rel="noopener">查看匯入 Canva 的六頁原稿 ↗</a>${aiBtn('設計')}</div><div class="three gallery">${visuals.map(([n],i)=>`<button class="${art===i?'active':''}" aria-pressed="${art===i}" aria-label="0${i+1}　${esc(n)}" data-act="art:${i}">${frame(i,artSet()[i],artSet()[i]?.ratio||1.25)}<strong>0${i+1}　${n} · ${artSet()[i]?.ratio===1?'1:1':artSet()[i]?.ratio===.5625?'16:9':'4:5'}</strong><small class="artCaption">${esc(artSet()[i]?.title||visuals[i][1])}<br>${esc(artSet()[i]?.body||visuals[i][2])}<br><b>${esc(artSet()[i]?.line||visuals[i][3])}</b></small></button>`).join('')}</div></section>
  <section id="editor" class="pair"><div style="min-width:0"><div id="preview">${frame(art,e,ratio)}</div>${btn('zoomArt','原尺寸校對','ghost compact','zoom-in')}</div><div class="stack"><h2>${name}</h2><small>編輯時分版型暫存在分頁，按「儲存設計」保留定稿。</small><div class="row">${btn('diagram','製作三步圖解','ghost','git-branch')+btn('adopt','帶入本堂挑戰')+btn('adoptPlan','帶入共備內容')+btn('illustrate','換回插圖','link')}</div>${field('title','主標 · 12 字內',e.title,'text','maxlength="60"')+area('body','說明 · 32 字內',e.body,3)+field('line','行動文字 · 19 字內',e.line,'text','maxlength="60"')+select('image','AI 插圖',['電腦','除錯','迴圈'],['電腦','除錯','迴圈'][e.image])+select('size','比例',['直式 4:5','方形 1:1','橫式 16:9'],ratio===1.25?'直式 4:5':ratio===1?'方形 1:1':'橫式 16:9')}<div id="artCount" role="status"></div><div class="row">${btn('png','輸出 PNG','','download')+btn('saveart','儲存設計')+btn('restoreArt','回到已存稿','link')+btn('factoryArt','載入原始版型','link')+btn('undoArt','取回前一版','link','undo-2')}</div></div></section>`}
-function scale(){document.querySelectorAll('.artframe article').forEach(a=>a.style.transform='scale('+a.parentElement.clientWidth/1080+')')}
+function scale(){document.querySelectorAll('.artframe article').forEach(a=>{
+ for(let el of a.querySelectorAll('[data-fit]')){
+  let n=parseInt(el.style.fontSize)
+  while(n>14&&(el.scrollHeight>Number(el.dataset.fit)||el.scrollWidth>el.clientWidth))el.style.fontSize=(--n)+'px'
+ }
+ a.style.transform='scale('+a.parentElement.clientWidth/1080+')'
+})}
 function artEdit(){return {steps:diagramSteps,title:val('title'),body:val('body'),line:val('line'),ratio,image:$('image').selectedIndex}}
 function preview(){artCount();ratio=[1.25,1,.5625][$('size').selectedIndex];let e=artEdit();temp('art'+art,e);$('preview').innerHTML=frame(art,{...e,title:graphemes(e.title).slice(0,12).join(''),body:graphemes(e.body).slice(0,32).join(''),line:graphemes(e.line).slice(0,19).join('')},ratio);scale()}
 async function png(){
@@ -230,7 +236,7 @@ async function png(){
  if(!data)throw Error('圖檔未就緒');savefile(visuals[art][0]+'.png',data)
 }
 const cases=[[-2,-9,-6],[-8],[],[0],[4,4],[3,9,-2],[2,1]]
-function code(){return `<div class="two"><section class="stack"><div class="rule">${esc(person(row())+' · '+row().unit+' R'+roundOf(row()))}　${arrayUnit()?'　最大值與初始值':'　目前單元'}</div>${otherLab()}<h2>${arrayUnit()?'反例實驗':'延伸教材'} · 最大值為何是零？</h2><div class="row">${btn('studentCase','作品判讀練習','ghost','scan-search')+btn('exercise:迴圈','迴圈邊界實驗')+btn('exercise:函式','函式回傳實驗')}</div><p>規格是傳回陣列中最大的數，空陣列在 Python 回傳 None，在 JavaScript 回傳 null。改變起點和比較方向，觀察每一次更新。</p>${field('arr','十進位整數 · 逗號分隔，留空代表空陣列',labState()?.input??'-7,-3,-10')}<div class="pair">${select('init','初始值',['0','第一項','負無限大'],labState()?.init||'0')+select('op','更新條件',['大於','小於'],labState()?.op||'大於')}</div>${select('language','程式語言',['Python','JavaScript'],labState()?.language||'Python')}<pre class="code wrap" id="snippet"></pre><div id="trace"></div><div class="row">${btn('fix','套用修正')+btn('js','JavaScript＋測試')+btn('python','Python＋測試')+aiBtn('除錯')}</div></section>
+function code(){return `<div class="two"><section class="stack"><div class="rule">${esc(person(row())+' · '+row().unit+' R'+roundOf(row()))}　${arrayUnit()?'　最大值與初始值':'　目前單元'}</div>${otherLab()}<h2>${arrayUnit()?'反例實驗':'延伸教材'} · 最大值為何是零？</h2><div class="row">${btn('studentCase','作品判讀練習','ghost','scan-search')+btn('exercise:迴圈','迴圈邊界實驗')+btn('exercise:函式','函式回傳實驗')}</div><p>規格是傳回陣列中最大的數，空陣列在 Python 回傳 None，在 JavaScript 回傳 null。改變起點和比較方向，觀察每一次更新。</p>${field('arr','十進位整數 · 逗號分隔，留空代表空陣列',labState()?.input??'-7,-3,-10')}<div class="pair">${select('init','初始值',['0','第一項','負無限大'],labState()?.init||'0')+select('op','更新條件',['大於','小於'],labState()?.op||'大於')}</div>${select('language','程式語言',['Python','JavaScript'],labState()?.language||(jsClass()?'JavaScript':'Python'))}<pre class="code wrap" id="snippet"></pre><div id="trace"></div><div class="row">${btn('fix','套用修正')+btn('js','JavaScript＋測試')+btn('python','Python＋測試')+aiBtn('除錯')}</div></section>
  <section><h2>自動測試</h2><div id="tests"></div><div id="labHint" class="rule"></div><p>測試是教師準備的教材，學生是否完成須另行觀察。</p>${arrayUnit()?btn('attach','附到 '+person(row())+' 的紀錄並重審',''):'<div class="alert">這是陣列延伸題。切換到陣列課後才能附加。</div>'}<div class="rule">已存快照　${esc(row().tests||'尚未附加')}</div><small>附加時保留舊稿供比對，取消原核准。</small>${link(1,'寫回饋','link')}</section></div>`}
 let report,snippet,pythonSource
 function runLab(){
@@ -539,7 +545,7 @@ function lessonBody(parts){return planText()+'\n'+rubric().map(x=>x.join('　'))
 function rubric(){
  let x=row(),q={
  '迴圈':['range(1,4) 每次的 i 是什麼？','畫三格追蹤表，依次填 1、3、6','把終點改為 1，能說明總和為 0','如果先檢查停止條件，最後一輪還會跑嗎？'],
- '陣列':['全負數的最大值可能是零嗎？','追蹤 −7、−3、−10，依次記錄 −7、−3、−3','用 [−8] 與空串列驗證，分別回傳 −8 與 None','初始值有出現在輸入裡嗎？'],
+ '陣列':['全負數的最大值可能是零嗎？','追蹤 −7、−3、−10，依次記錄 −7、−3、−3','用 [−8] 與空串列驗證，分別回傳 −8 與 '+(jsClass()?'null':'None'),'初始值有出現在輸入裡嗎？'],
  '函式':['印出 8 和傳回 8 有什麼差別？','寫 double(4)+1，回傳 9，用 assert 驗證','巢狀呼叫 double(double(3)) 得 12','把輸出接到下一行時，變數實際存了什麼？']
  }[jsClass()&&/函式|迴圈/.test(x.unit)?'JS':x.unit]||[unique(unit().map(z=>z.next)).sort().join('、'),'照原作重做，說明輸入、處理與輸出','換一組邊界值，先預測再驗證','第幾步開始和預測不一樣？']
  let a=stats(unit()),ready=unit().filter(z=>statusOf(z)==='已完成').length,pending=unit().filter(z=>statusOf(z)==='進行中').length,single=unit().length===1
@@ -668,7 +674,7 @@ function timeText(text){
 function punctuate(s){return /[。！？?!；.]$/.test(s)?s:s+'。'}
 
 
-function currentClaims(s){return s.normalize('NFKC').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
+function currentClaims(s){return s.normalize('NFKC').replace(/(?:是否|有沒有|是不是|能否確認)(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交了)|(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業)了?嗎/g,'').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
 function topic(s){
  if(/二分搜|二元搜|binary search/i.test(s))return ['用已排序的 [2,4,7,9,12] 搜尋 9，畫出左右指標與中點。','若只令左界等於中點，剩兩個元素時區間可能不縮小。每次排除已檢查的中點。','基礎組使用閉區間逐步記錄邊界，進階組測空陣列與不存在的值。出口題：用索引 0 至 4 搜尋 8，中點值 7 後如何更新？答案是左界設為 3，再遇 9 時右界設為 2，左界大於右界即停止，找不到 8。']
  if(jsClass()&&s.includes('函式'))return ['比較 function double(x){ console.log(x*2) } 和明確回傳 x*2 的寫法。','顯示數字不代表回傳數字。未指定 return 時得到 undefined，與 1 相加是 NaN。','基礎組改寫為 return x*2，進階組驗證巢狀呼叫。出口題：double(4)+1 在修正前後分別得到什麼？答案為 NaN 和 9。']

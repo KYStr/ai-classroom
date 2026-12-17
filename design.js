@@ -8,14 +8,14 @@ const visuals=[
 function poster(i,edit={},ratio=1.25){
  let [name,t,d,b,img,bg,fg]=visuals[i],land=ratio<1,H=Math.round(1080*ratio),pad=56,chart=i===5&&!land,style=i%3
  if(edit.steps)name='步驟圖解';t=edit.title||t;d=edit.body||d;b=edit.line||b;img=edit.image??img
- let wid=land?536:style===0?924:965,sz=Math.min(land?78:116,Math.floor(wid/(land?Math.ceil(graphemes(t).length/2):graphemes(t).length))),im=land?490:Math.min(780,H-550),top=style===1?146:style===2?H-im-140:300
+ let wid=land?512:style===0?924:965,sz=Math.min(land?78:116,Math.floor(wid/(land?Math.ceil(graphemes(t).length/2):graphemes(t).length))),im=land?490:Math.min(780,H-550),top=style===1?146:style===2?H-im-140:300
  return `<article class="poster" style="width:1080px;height:${H}px;color:${fg};background:${bg};font-family:'Microsoft JhengHei',sans-serif;position:relative;overflow:hidden;line-height:1.2;text-align:left;font-weight:700">
  <div style="position:absolute;top:42px;left:56px;font:bold 28px Arial;letter-spacing:4px">K / CODE　 ✳　程式研習室</div>
  <div style="position:absolute;top:43px;right:56px;font-size:26px">${name}　0${i+1}</div>
  <div style="position:absolute;top:100px;left:56px;right:56px;border-bottom:2px solid"></div>
  ${edit.steps?stepsArt(edit.steps,land,im,top,fg,bg):` <img alt="" src="art${img}.png" style="position:absolute;object-fit:cover;left:${land?590:(1080-im)/2}px;top:${land?120:top}px;width:${land?440:im}px;height:${land?440:im}px;border-radius:${style===0?'50%':style===1?'60px':'50% 50% 36px 36px'}">`}
- <div style="position:absolute;left:56px;top:${land?147:style===1?top+im+31:136}px;width:${wid}px;font-size:${sz}px;letter-spacing:-2px">${esc(t)}</div>
- <div style="position:absolute;left:56px;top:${land?355:style===2?277:H-215}px;width:${land?480:952}px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:${d.includes("\n")?(land?23:29):land?28:38}px;line-height:${d.includes("\n")?1.19:1.42}">${esc(d)}</div>
+ <div data-fit="${land?186:style===1?145:133}" style="position:absolute;overflow-wrap:anywhere;left:56px;top:${land?147:style===1?top+im+31:136}px;width:${wid}px;font-size:${sz}px;letter-spacing:-2px">${esc(t)}</div>
+ <div data-fit="${land?125:style===2?120:92}" style="position:absolute;left:56px;top:${land?355:style===2?277:H-215}px;width:${land?480:952}px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:${d.includes("\n")?(land?23:29):land?28:38}px;line-height:${d.includes("\n")?1.19:1.42}">${esc(d)}</div>
  <div style="position:absolute;bottom:${land?37:39}px;left:56px;background:${fg};color:${bg};padding:14px 29px;border-radius:45px;font-size:${land?24:31}px">${esc(b)}</div>
  ${!land?'<div style="position:absolute;bottom:43px;right:50px;font:bold 57px Arial">↗</div>':''}</article>`
 }
