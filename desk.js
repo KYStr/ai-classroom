@@ -184,7 +184,7 @@ function scale(){document.querySelectorAll('.artframe article').forEach(a=>a.sty
 function artEdit(){return {steps:diagramSteps,title:val('title'),body:val('body'),line:val('line'),ratio,image:$('image').selectedIndex}}
 function preview(){artCount();ratio=[1.25,1,.5625][$('size').selectedIndex];let e=artEdit();$('preview').innerHTML=frame(art,{...e,title:e.title.slice(0,12),body:e.body.slice(0,32),line:e.line.slice(0,19)},ratio);scale()}
 async function png(){
- let a=document.querySelector('#preview article');await a.querySelector('img').decode()
+ let a=document.querySelector('#preview article');if(a.querySelector('img'))await a.querySelector('img').decode()
  let data=await htmlToImage.toBlob(a,{width:1080,height:Math.round(1080*ratio),pixelRatio:1,style:{transform:'none',position:'relative'}})
  if(!data)throw Error('圖檔未就緒');savefile(visuals[art][0]+'.png',data)
 }
