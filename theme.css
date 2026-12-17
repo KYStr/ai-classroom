@@ -68,3 +68,4 @@
 
 @media(max-width:700px){#content .head label{display:grid;grid-template-columns:1fr auto;white-space:normal;width:100%}#content .head label select{grid-area:2/1/3/3;width:100%;font-size:15px}#content .head label small{grid-area:1/2}}
 @media(max-width:700px){#root aside .brand{min-height:36px;padding-block:0}#root aside{padding-block:4px}#root .author.smOnly{display:none}#root header{padding-block:4px}#root aside .smOnly{top:1px}}
+@media(max-width:390px){.hero h1{font-size:clamp(21px,6vw,24px)}.hero #record{font-size:13px;padding-inline:4px}}
