@@ -17,6 +17,7 @@ function escGroupNotice(){
 function brief(){let a=stats(unit()),open=actionable(),low=open.filter(x=>x.score!==null&&x.score<S.limit);return `${row().unit}單元共 ${unit().length} 人。有效成績 ${a.n} 筆，總分 ${a.sum}，${a.n?'平均 '+a.avg:'尚無實繳，無法計算平均'}。缺交 ${a.miss} 人，低於 ${S.limit} 分 ${a.low} 人。${open.length<unit().length?'統計保留歷史，已結案或已有重測者不另派任務。':''}${open.some(x=>x.score===null)?'請先核對缺交原因。':''}${!open.length?'本回合無待派任務。':low.length?'補練任務：'+unique(low.map(x=>assignment(x))).join('、')+'。':!open.some(x=>x.score!==null)?'先取得作品，再評估練習需求。':open.some(x=>x.score!==null&&!x.complete)?'先補完作品，再核對達標情形。':a.miss?'僅已繳且達標者可安排延伸任務。':'請安排進階挑戰。'}`}
 function feedback(r){if(role==='學生')return `這堂「${r.unit}」${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。你目前的紀錄是「${r.proof}」${r.score===null?'請先補交作品，再一起核對結果。':'練習得分 '+r.score+' 分。'}\n下次挑戰：${punctuate(assignment(r))}\n自我檢核：${selfCheck(r)}${r.tests?'\n教師示範：'+r.tests:''}`;return `${role==='家長'?'家長您好，這堂':'這堂'}「${r.unit}」課程${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。${punctuate(r.proof)}${r.score===null?'這次作業尚未繳交，待收到作品後再評估。':'本次練習為 '+r.score+' 分。'}${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''}\n${role==='家長'?'在家可以請孩子試試看':'下次請你試試看'}：${punctuate(assignment(r))}${r.tests?'\n教師示範（非學生成績）：'+r.tests.replace(/ 自訂測試.*$/,'').replace(/^教師測試：/,'').replace(/\[([^\]]{48,})\]/g,(_,s)=>'一組含 '+s.split(',').length+' 項的測資'):''}`}
 function practiceText(s){
+ s=s.replace(/(?:索引|下標|位置|起點|起始值|初始值|變數|參數|常數|終點|範圍|座標|上界|下界|邊界)(?:從|為|設為|是|改為|等於|設定為|改成|由|=|:|\s)*[-−+]?\d+(?:\.\d+)?(?!\d|\s*分)|(?:用|選擇|取|把|將|以|選)\s*[-−+]?\d+(?:\.\d+)?\s*(?:當作|作為|當成|設為|設定為|做為)(?:初始|起始|參數|變數|索引|起點|終點|邊界|輸入|測試)/g,'練習參數')
  s=s.replace(/\d+(?:\.\d+)?\s*分(?=成|為|作)/g,'分')
  s=s.replace(/\b[a-zA-Z_][\w.]*\s*\([-+\w.,\s\[\]'"]*\)/g,'練習運算式')
  // Only remove counts in requested exercises. Keep marks and past observations for validation.
@@ -144,11 +145,12 @@ function editor(x,kind){
  pop(editing?'更新後需重新審核 · 換班或換人請新增':'新增課堂紀錄',`<div class="pair">${field('group','班級',r.group,'text',editing?'readonly':'')+field('student','學生代碼',r.student,'text',editing?'readonly':'')+field('alias','暱稱',r.alias)+(editing?'<label class="row"><input type="checkbox" id="renameAll" style="width:auto">更名時同步同班同代碼的其他課堂（原回饋存入歷史，需重審）</label>':'')+field('day','上課日期',r.day,'date')+field('unit','單元',r.unit)+(editing&&S.rows.some(z=>z.id!==r.id&&z.group===r.group&&z.student===r.student&&z.unit===r.unit)?'<label>同一學生還有其他回合，更名會影響重測關係<select id="renameUnit"><option value="">更名時請選範圍</option><option value="all">同步全部回合，保留關係並重審</option><option value="one">只改本筆，拆開追蹤</option></select></label>':'')+field('round','評量回合 · 重測請遞增',roundOf(r),'number','min="1"')+field('lesson','總節次',r.lesson,'number')+select('mode','形式',['線上','實體'],r.mode)+select('level','級別',['初階','中階','高階'],r.level)+field('score','成績 · 留空為缺交',r.score,'number','step="0.1"')+select('complete','課程進度',['未完成','已完成'],r.complete?'已完成':'未完成')}</div>${field('stop','未完成時填停留章節',r.stop)+field('brain','實體課動腦觀察',r.brain)+area('proof','驗收證據',r.proof,2)+area('next','下次挑戰',r.next,2)}<div id="unitChange" role="status" hidden class="alert"></div>${btn('commit','儲存紀錄','')}`)
  if(r.unit){
  let initial=r.next,auto=initial
+ const suggested=u=>/^(陣列|最大值)$/.test(u)?'用全負數陣列測試初始值':aggregateKind(u)?'以不同輸入驗證'+aggregateKind(u):/字典|映射/.test(u)?'查詢不存在的鍵，並保留值為零的項目':/河內塔|漢諾塔/.test(u)?'用三片圓盤畫出呼叫樹，逐步驗證移動規則':/迴圈/.test(u)?'記錄每輪變化，檢查終點是否包含在內':/函式/.test(u)?'用兩組輸入驗證函式的回傳值':'以「'+u+'」設計一個例子，先預測再驗證'
  $('unit').oninput=()=>{
  let u=val('unit'),msg=$('unitChange'),next=$('next')
  msg.hidden=u===r.unit||!u
- if(initial==='用全負數陣列測試初始值'&&next.value===auto){
- auto=msg.hidden||/^(陣列|最大值)$/.test(u)?initial:aggregateKind(u)?'以不同輸入驗證'+aggregateKind(u):/字典|映射/.test(u)?'查詢不存在的鍵，並保留值為零的項目':/河內塔|漢諾塔/.test(u)?'用三片圓盤畫出呼叫樹，逐步驗證移動規則':/迴圈/.test(u)?'記錄每輪變化，檢查終點是否包含在內':/函式/.test(u)?'用兩組輸入驗證函式的回傳值':'以「'+u+'」設計一個例子，先預測再驗證'
+ if((initial==='用全負數陣列測試初始值'||initial===suggested(r.unit))&&next.value===auto){
+ auto=msg.hidden?initial:suggested(u)
  next.value=auto}
  msg.textContent='單元已更動。'+(next.value===initial?'仍保留原挑戰。':'請確認下次挑戰。')+'請核對驗收證據、停留章節與挑戰是否符合新單元。'
  }
@@ -795,7 +797,7 @@ function workshop(){
 
 
 function timeText(text){
- return text.normalize('NFKC').replace(/[*_]/g,'').replace(/[零〇一二兩三四五六七八九十百]+(?=\s*(?:分|小時))/g,s=>{
+ return text.normalize('NFKC').replace(/[*_]/g,'').replace(/[二三]分(?:搜|查|法|樹|圖|之一)/g,'演算法').replace(/[零〇一二兩三四五六七八九十百]+(?=\s*(?:分|小時))/g,s=>{
  let n=0,v=0,d='零一二三四五六七八九'
  for(let c of s.replaceAll('兩','二').replaceAll('〇','零')){
   if(c==='百'||c==='十'){n+=(v||1)*(c==='百'?100:10);v=0}else v=v*10+d.indexOf(c)
