@@ -32,6 +32,7 @@ function warn(r,d=r.draft,who=d===r.draft?r.audience:role){
  let a=[];if(!r.complete&&!r.stop)a.push('未完成需要填寫停留章節');if(!r.proof||!r.next)a.push('缺少驗收證據或下一步');if(mapped(r).includes('超出'))a.push('請修正總節次');if(r.mode==='實體'&&!r.brain)a.push('實體課缺少動腦紀錄')
  if(!d?.trim())a.push('尚未建立回饋');else{
  let original=d;d=currentClaims(d)
+ if(r.score===null&&unmatched(r,original,who).some(x=>/(?:上繳|交付|繳回|上交|上傳|提交|寄達|送達|繳交|補交|交件|收件|交來|交上|補繳|補齊|交給|收到|收下|收妥|收到了|已收|收悉|查收|簽收|傳來|送出|遞交|分數為|拿到|獲得|得分為)/.test(x)&&!/(?:尚未|沒有|還沒|未曾|仍未|未交|請|下次|下回|記得|等待|待收到|若|如果|建議|提醒|可以|尚待|需要|之後|之前|再次確認|未收到|未繳交|未提交|未上傳|未補交|未收)/.test(x)))a.push('缺交期間的新增收件或評量敘述需有紀錄依據。若已收到作品，請先更新課堂紀錄。')
  if(/[零壹貳參肆伍陸柒捌玖拾佰兩]+(?:點[零壹貳參肆伍陸柒捌玖]+)?分(?!鐘|內|後|成|為|組)/.test(d))a.push('請將大寫成績改為可核對的數字')
  if(r.score===null&&/(?:已經?|全部|都|早就)(?:補齊|交齊|繳清|補完作業|補上作業)|(?:作業|作品|練習)(?:我|我們|老師|助教|導師|這邊)?(?:收到|收齊|收下|收訖|收妥)(?:了|啦|囉|[。！]|$)/.test(d))a.push('收件說明與缺交狀態不符')
  if(/(?:拿到|拿了|得到|取得|獲得|評為|成績|等第|評級|本次|這次|得了|考了)\s*(?:為|是|達到|[:：])?\s*(?:[A-F][+-]?(?![a-z0-9])|[甲乙丙丁優特]等|優良|優秀|優等|特優)/i.test(d))a.push('無等第換算依據，請改用原始成績')
@@ -215,7 +216,7 @@ function archiveReview(r){
 function workflow(){
  let r=row(),ok=r.approved&&!warn(r).length;return `<div class="three">${[['01　核對課程',mapped(r)],['02　人工審核',ok?'核准於 '+fmt(r.approved):r.draft?'等待確認':'請先起草'],['03　'+(ok?'分流':'等待核准 · 預定分流'),!latest(r)?'已有較新重測 · 本筆僅歸檔':r.done?'已結案':payload(r).route==='archive'?'歸檔':'加入補練追蹤']].map(([x,y])=>`<section><small>${x}</small><h2>${esc(y)}</h2></section>`).join('')}</div>
  <div class="two"><section class="stack"><div class="split"><h2>${esc(person(r))} · ${esc(r.audience||'課後')}版</h2>${pill(r)}</div><div class="rule">${esc(source(r))}</div><div class="wrap">${esc(r.draft||'請先按下方「編寫回饋」')}</div>${check(r.draft,r.audience)}
- <small>聯絡欄留白。完成核准只會更新此工作台。</small><div class="row">${link(1,'編寫回饋')+(ok?btn('closecase',r.done?'重新開啟':'結案','')+btn('reject',r.done?'撤回核准並取消結案':'撤回核准'):warn(r).length?'<button disabled>修正後才能核准</button>':btn('approve','本人核對無誤，核准',''))}</div>
+ <small>聯絡欄留白。完成核准只會更新此工作台。</small><div class="row">${link(1,'編寫回饋')+(ok?btn('closecase',r.done?'重新開啟':'結案','')+btn('reject',r.done?'撤回核准並取消結案':'撤回核准'):!r.draft?'<button disabled>等待回饋稿</button>':warn(r).length?'<button disabled>修正後才能核准</button>':btn('approve','本人核對無誤，核准',''))}</div>
  ${r.approvalHistory?.length?`<details><summary>歷次核准事件 · ${r.approvalHistory.length} 筆</summary><p>保留最近 20 筆供查核，不會觸發再次傳送。</p>${r.approvalHistory.map((v,i)=>btn('oldEvent:'+i,(v.audience||'課後')+'版 · '+v.day+' · '+(v.done?'結案':v.superseded?'已有重測':v.route==='follow_up'?'核准待追蹤':'核准歸檔')+' · '+new Date(v.statusChangedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})+' 台北時間 · #'+(i+1)+' 下載 JSON','link')).join('')}</details>`:''}
  ${ok?`<h3>審核事件</h3><small>本機外送成功時會附上平台事件碼、原始事件與 HTTP 回執，可一起下載。試用版只產生本地代碼。</small><pre class="code wrap">${esc(JSON.stringify({...auditEvent(r),...(r.hook?{receipts:r.hook}:{})},null,2))}</pre><div class="row">${btn('event','下載課堂紀錄 JSON')+(r.done||!latest(r)?'':hooks.map(x=>btn('hook:'+x,'確認送至 '+x)).join(''))}</div>`:''}
  </section><section><div class="split"><h2>單元待追蹤</h2>${btn('allQueue','全班未結 '+outstanding().length+' 筆 · '+unique(outstanding().map(x=>x.student)).length+' 人','ghost compact')}</div>${queue()}<h3>最近操作</h3>${S.log.filter(x=>x.id===r.id).slice(0,6).map(x=>`<div class="line"><small>${fmt(x.time)}</small><div>${esc(x.action)}</div></div>`).join('')||'尚無操作'}</section></div>
@@ -226,7 +227,7 @@ function office(){
  return `${escGroupNotice()}<div class="rule">評量日期　${esc(dateSpan())} · 依單元與回合統計${unique(unit().map(x=>x.day)).length>1?'，含不同上課日期':''}</div>${metrics(a,trial)}${trial?'<div class="alert">試算中 · 上方指標將本回合全部缺交視為零分，下方保留兩種算法對照。分組、匯出與模型分析保留原始成績。</div>':''}<section class="stack"><div class="split"><h2>${esc(r.unit)} R${roundOf(r)} · 教研會議</h2><div class="row">${['Excel','Word','PowerPoint'].map(x=>btn('office:'+x,x,'ghost compact','download')).join('')}</div></div>
  <div class="pair"><div class="board"><small>按原始實繳人數</small><h2>${stats(unit()).n?`${a.sum} ÷ ${stats(unit()).n} ＝ ${stats(unit()).avg}`:'尚無實繳，無法計算平均'}</h2></div><div class="board"><small>缺交視為零分</small><h2>${a.sum} ÷ ${unit().length} ＝ ${a.all}</h2></div></div>
  <div class="row">${m?btn('zero',trial?'結束試算':'試算全部缺交為零','')+'<span>'+esc(unit().filter(x=>x.score===null).map(person).join('、'))+' · 僅試算，正式改分請按下方改分</span>':''}${aiBtn('教研')}</div><p>${esc(brief())}</p>${retestSummary()}</section>
- <div class="two"><section class="group-actions"><h2>分組與處置</h2>${table(['暱稱','成績','處置',''],unit().map(x=>[esc(person(x)),x.score??'—',pill(x),btn('edit:'+x.id,'改分','link')]))}</section><section><h2>單元趨勢 · R${roundOf(row())}</h2>${bars()}</section></div>
+ <div class="two"><section class="group-actions"><h2>分組與處置</h2>${table(['暱稱','成績','處置','操作'],unit().map(x=>[esc(person(x)),x.score??'—',pill(x),btn('edit:'+x.id,'改分','link')]))}</section><section><h2>單元趨勢 · R${roundOf(row())}</h2>${bars()}</section></div>
  <section><h2>Gemini 實測 · 為什麼要驗算？</h2><p>固定案例　65、缺交、70、45、55、85。Gemini 首次回答有效平均 65，缺交計零為 54.2，還把 65 分放進達標組。</p>${btn('math','逐筆驗算')}<div id="math"></div></section>`}
 function dateSpan(){let dates=unique(unit().map(x=>x.day)).sort();return dates.length===1?dates[0]:dates[0]+'至'+dates.at(-1)}
 function officeFollowUp(){
@@ -265,7 +266,7 @@ async function officeFile(t){
 
 function frame(i,edit,ratio){return `<div class="artframe" style="aspect-ratio:1/${ratio}">${poster(i,edit,ratio)}</div>`}
 function artworkDefaults(i){let v=[...visuals[i]],lang=lessonLanguage()
- if(i===0)v[2]=({HTML5:'第一次寫 HTML，動手做自己的介紹頁。',資料庫:'從設計自己的計分表開始，學會查詢資料。',演算法:'從計分器開始，一步一步設計解題流程。',Scratch:'第一次用 Scratch，動手做遊戲計分器。'})[lang]||v[2].replace('Python',lang)
+ if(i===0)v[2]=({HTML5:'第一次寫 HTML，動手做自己的介紹頁。',資料庫:'從設計自己的計分表開始，學會查詢資料。',演算法:'從計分器開始，一步一步設計解題流程。',Scratch:'第一次用 Scratch，動手做遊戲計分器。'})[lang]||'用 '+lang+' 做出計分器。'
  if(i===3&&lang==='JavaScript')v[2]=v[2].replace('串列','陣列')
  return v}
 function galleryArt(i){return temp('art'+i)||artSet()[i]||{body:artworkDefaults(i)[2]}}
@@ -350,6 +351,7 @@ function classPractice(){
  }).filter(Boolean).join('\n')
 }
 function plan(){
+ if(!actionable().length)return putPlan(['教師回顧 · '+row().unit+'。'+classPractice(),'核對歷史評量與結案時間，已重測者以最新回合為準。','本回合無待派任務。以下僅作下次備課參考，不要求學生繳交或參與評量。'])
  let cohort=unit().filter(z=>lessonLanguage(z)===lessonLanguage()).sort((a,b)=>a.student.localeCompare(b.student)),x=cohort.find(z=>!z.done&&latest(z))||cohort[0],special=topic(x.unit);if(special)return putPlan([workshop()+special[0]+'\n'+classPractice(),special[1]+(stats(actionable()).miss?' 缺交者先確認先前作品。':''),special[2].replace('基礎組',actionable().every(z=>statusOf(z)==='已完成')?'全員先':'基礎組').replace('進階組',actionable().every(z=>statusOf(z)==='已完成')?'接著全員':'進階組').replace('進階組',actionable().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')])
  let arr=arrayUnit()
  return putPlan([workshop()+`以「${x.next}」開始。${arr?'輸入 [-7,-3,-10]，預測最大值，再逐步記錄。':'先讓學生示範原作，再換一組輸入重試。'}`,`${stats(actionable()).miss?'待補交 '+stats(actionable()).miss+' 人需先確認原作。':''}${arr?'初始為零會錯過所有負值。用 [-8] 測一次。':actionable().length<=1?'只看成品無法確認理解，請學生向老師逐步演示並解釋。':'只看成品無法確認理解，交換作品並要求說明每一步。'}`,`分層任務\n${classPractice()}\n${actionable().some(z=>statusOf(z)==='已完成')?'進階組自訂反例。':''}${actionable().length>1?(actionable().length%2?'兩人互評，最後三人輪流交換。':'兩人互評。'):'先自評，再由老師追問。'}\n出口題：${arr?'[-7,-3,-10] 最大值？答案 −3，從第一項開始比較。':'針對「'+x.next+'」交付兩份測試紀錄。甲只附成品，乙列輸入、預測、實測和差異。哪一份可以複驗？答案為乙。請在自己的作品更改一個輸入，補上同樣四欄。'}`])}
@@ -643,6 +645,7 @@ async function vault(seal){
 
 function lessonBody(parts){return lessonLanguage()+' 教案 · '+row().group+' · '+row().unit+' R'+roundOf(row())+' · '+dateSpan()+'\n'+planText()+'\n'+rubric().map(x=>x.join('　')).join('\n')+'\n'+parts.map((x,i)=>'## '+agents[i]+'\n'+x).join('\n')}
 function rubric(){
+ if(!actionable().length)return [['回顧','全部結案或已有重測','保留評量紀錄，不另派任務']]
  let x=row(),q={
  '迴圈':['range(1,4) 每次的 i 是什麼？','畫三格追蹤表，依次填 1、3、6','把終點改為 1，能說明總和為 0','如果先檢查停止條件，最後一輪還會跑嗎？'],
  '陣列':['全負數的最大值可能是零嗎？','追蹤 −7、−3、−10，依次記錄 −7、−3、−3','用 [−8] 與空串列驗證，分別回傳 −8 與 '+(jsClass()?'null':'None'),'初始值有出現在輸入裡嗎？'],
@@ -676,7 +679,7 @@ function diagram(){
  let a=diagramSteps||temp('steps'+art)||(/字典|映射|dict/i.test(row().unit)?['甲 80、乙 0','查乙，缺鍵用 −1','乙存在，得到 0']:null)||({最小值:['輸入 7、3、10','遇較小值更新','最小值是 3'],加總:['輸入 7、3、10','逐項累加','總和是 20'],平均:['輸入 0、3、9','總和除以 3','平均是 4'],迴圈:['範圍 1 到 4','累計 1、3、6','終點不含 4'],函式:['輸入 4','回傳 4 × 2','結果加 1 得 9'],陣列:['輸入 −7、−3','起點設為 −7','最大值為 −3']})[aggregateKind(row().unit)||row().unit]||['寫下預測','追蹤變數','驗證答案']
  pop('三步圖解 · 每步 11 字內',a.map((x,i)=>field('stage'+i,['輸入','操作','結果'][i],x)).join('')+btn('buildSteps','套用圖解',''))
 }
-function studentCase(){const js=val('language')==='JavaScript';pop(val('language')+' · 虛構學生作品 · 請你當評審',`<p>要求最大值能處理全負數。學生先預測單筆 −8 會得到 −8，第一次執行得到 0。以下為兩次作答。</p><div class="pair"><div>第一次<pre class="code">${js?'let best = 0;\nfor (const x of a) best = Math.max(x,best);':'best = 0\nfor x in a:\n  best = max(x,best)'}</pre></div><div>第二次<pre class="code">${js?'let best = a[0];\nfor (const x of a) best = Math.max(x,best);':'best = a[0]\nfor x in a:\n  best = max(x,best)'}</pre></div></div><p>學生能重現 [−8] 與 [−3,−9] 的結果，理由只說「照老師改」。每項 1 分。</p>${['預測輸出','追蹤兩組輸入','獨立解釋原理'].map((t,i)=>select('rate'+i,t,['尚未判定','得 1 分','得 0 分'])).join('')}${btn('judge','比對判分依據','')}<div id="decision" aria-live="polite"></div>`);for(let i=0;i<3;i++)$('rate'+i).onchange=()=>{if($('decision').textContent){if(!$('rate'+i).selectedIndex)$('decision').textContent='請完成判分後重新比對';else if([0,1,2].every(n=>$('rate'+n).selectedIndex))judge()}}}
+function studentCase(){const js=val('language')==='JavaScript';pop(val('language')+' · 虛構學生作品 · 請你當評審',`<p>要求最大值能處理全負數。學生先預測單筆 −8 會得到 −8，第一次執行得到 0。以下為兩次作答。</p><div class="pair"><div>第一次<pre class="code">${js?'let best = 0;\nfor (const x of a) best = Math.max(x,best);':'best = 0\nfor x in a:\n  best = max(x,best)'}</pre></div><div>第二次<pre class="code">${js?'let best = a[0];\nfor (const x of a) best = Math.max(x,best);':'best = a[0]\nfor x in a:\n  best = max(x,best)'}</pre></div></div><p>學生能重現 [−8] 與 [−3,−9] 的結果，理由只說「照老師改」。每項 1 分。預測項看執行前是否寫出規格要求的正確結果，無須猜中錯誤程式的輸出。追蹤項須重現兩組輸入，解釋項須說明原因。</p>${['預測輸出','追蹤兩組輸入','獨立解釋原理'].map((t,i)=>select('rate'+i,t,['尚未判定','得 1 分','得 0 分'])).join('')}${btn('judge','比對判分依據','')}<div id="decision" aria-live="polite"></div>`);for(let i=0;i<3;i++)$('rate'+i).onchange=()=>{if($('decision').textContent){if(!$('rate'+i).selectedIndex)$('decision').textContent='請完成判分後重新比對';else if([0,1,2].every(n=>$('rate'+n).selectedIndex))judge()}}}
 function focusTrack(){let t=document.querySelector('#screen .pair');if(t){t.tabIndex=-1;t.style.scrollMarginTop='92px';t.focus({preventScroll:true});t.scrollIntoView()}}
 function judge(){let a=[0,1,2].map(i=>$('rate'+i).selectedIndex);if(a.includes(0))throw Error('請先逐項判斷')
  $('decision').innerHTML=`<div class="rule">你的判分 ${a.filter(x=>x===1).length}/3　·　教師參考 2/3</div>${table(['評量項目','你的給分','參考','比對'],['預測輸出','追蹤兩組輸入','獨立解釋原理'].map((x,i)=>[x,2-a[i],+(i<2),2-a[i]===+(i<2)?'一致':'請複核']))}<p>${[a[0]===2?'預測項應給分，學生在執行前就寫出 −8。':'',a[1]===2?'追蹤項應給分，已能重現兩組輸入。':'',a[2]===1?'解釋項應扣分，「照老師改」沒有交代理由。':''].join('')||'三項均與參考一致。'}可核對預測與執行，但沒有解釋負數為何都比零小。${val('language')==='JavaScript'?'空陣列的 a[0] 是 undefined，未符合規格。請學生在函式開頭加 if (!a.length) return null;':'程式仍會在空串列讀取 a[0] 時失敗。請學生先加 if not a: return None'}，再口述一個新反例。</p>`}
