@@ -70,3 +70,4 @@
 @media(max-width:700px){#root aside .brand{min-height:36px;padding-block:0}#root aside{padding-block:4px}#root .author.smOnly{display:none}#root header{padding-block:4px}#root aside .smOnly{top:1px}}
 @media(max-width:390px){.hero h1{font-size:clamp(21px,6vw,24px)}.hero #record{font-size:13px;padding-inline:4px}}
 @media(max-width:700px){#screen .three.gallery{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;max-width:100%;padding-bottom:6px}#screen .gallery button{flex:0 0 84%;scroll-snap-align:start}#screen .gallery .artCaption{display:none}#editor .art-proof{grid-template-columns:minmax(0,1fr);gap:4px}#editor #preview{max-width:min(100%,33vh)}}
+@media(max-width:700px){aside [data-act="menu"]{display:none!important}}
