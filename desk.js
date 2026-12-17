@@ -17,7 +17,7 @@ function warn(r,d=r.draft){
  let original=d;d=currentClaims(d)
  if(r.mode==='線上'&&d.includes('動腦時間'))a.push('線上課不可包含動腦時間')
  if(!r.complete&&(!original.replaceAll(" ","").includes(r.stop.replaceAll(" ",""))||/(?:全部|全數|整堂課|課程|本課|本堂課|本單元)(?:已經?|都)?完成|已(?:經)?完成(?:了)?(?:本堂|整堂|所有|全部|整個|課程|本課|本單元|整份|[。！!，,]|$)/.test(d)))a.push('未完成章節與文字不符')
- if(r.score===null&&/\d+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
+ if(r.score===null&&/\d+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|(?:繳交|提交|上傳|補交|交作業|交件)(?:已)?(?:完成|完畢|成功|完了)|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
  let nums=s=>s.match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d.split(/([。！？\n])/).map(s=>/建議|下次|挑戰|請|可以|試著|在家|不妨/.test(s)?s.replace(/\d+(?:\.\d+)?\s*(?:分鐘|小時|秒鐘|秒|次|組|題|天|週)/g,'').replace(/[\[［][\s\d,，+−.–-]*[\]］]/g,'').replace(/(?:輸入|測試|試試|嘗試|代入|換成|改成|例子|範例)\s*[:：]?\s*[−-]?\d+(?:\.\d+)?/g,''):s).join(' ')).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
  let scores=Array.from(d.normalize('NFKC').matchAll(/(-?\d+(?:\.\d+)?)\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)/g),m=>Number(m[1]))
  for(let m of d.normalize('NFKC').matchAll(/(?:成績|分數|得分|拿到|考到|考了|獲得|評量結果|測驗結果)[\s:為是約有共計達到得了]*(-?\d+(?:\.\d+)?)(?![\d.]|\s*(?:分鐘|組|題|次|個|小時|秒|項|筆))/g))scores.push(Number(m[1]))
@@ -104,7 +104,13 @@ function editor(x,kind){
 function validate(r){
  if(!Number.isSafeInteger(roundOf(r))||roundOf(r)<1||typeof r.complete!=='boolean'||!['brain','stop','draft','tests'].every(k=>typeof r[k]==='string')||!['group','student','alias','unit','proof','next','id','day'].every(k=>typeof r[k]==='string'&&r[k].trim())||!/^[\w-]+$/.test(r.id)||!r.day.match(/^\d{4}-\d\d-\d\d$/)||!Number.isFinite(Date.parse(r.day))||new Date(r.day).toISOString().slice(0,10)!==r.day||!Number.isSafeInteger(r.lesson)||r.lesson<1||!['線上','實體'].includes(r.mode)||!['初階','中階','高階'].includes(r.level)||mapped(r).includes('超出')||!r.complete&&!r.stop||r.mode==='實體'&&!r.brain||r.score!==null&&(!Number.isFinite(r.score)||Number(r.score.toFixed(1))!==r.score||r.score<0||r.score>100))throw Error('請核對必要欄位、日期、節次、停留章節、動腦觀察與 0–100 分範圍（最多一位小數）。'+r.id)
 }
-function validateAll(rows){let ids=new Set(),pairs=new Set();for(let x of rows){validate(x);let key=JSON.stringify([x.group,x.unit,x.student,roundOf(x)]);if(ids.has(x.id)||pairs.has(key))throw Error('識別碼或同班同單元學生與回合重複，請更改回合。'+x.id);ids.add(x.id);pairs.add(key)}}
+function validateAll(rows){
+ let last=new Map()
+ for(let x of rows.slice().sort((a,b)=>roundOf(a)-roundOf(b))){
+ let k=JSON.stringify([x.group,x.unit,x.student]),p=last.get(k)
+ if(p&&p.day>x.day&&roundOf(p)!==roundOf(x))throw Error(person(x)+' 的「'+x.unit+'」重測日期不得早於前次紀錄 '+p.day+'，請核對回合及日期。')
+ last.set(k,x)}
+ let ids=new Set(),pairs=new Set();for(let x of rows){validate(x);let key=JSON.stringify([x.group,x.unit,x.student,roundOf(x)]);if(ids.has(x.id)||pairs.has(key))throw Error('識別碼或同班同單元學生與回合重複，請更改回合。'+x.id);ids.add(x.id);pairs.add(key)}}
 function commit(){
  let r={id:editing?.id||crypto.randomUUID(),draft:'',tests:'',done:false,approved:false,score:val('score')===''?null:+val('score'),complete:val('complete')==='已完成',round:+val('round'),lesson:+val('lesson')}
  for(let k of 'group student alias day unit mode level proof next stop brain'.split(' '))r[k]=val(k)
@@ -212,9 +218,9 @@ function runLab(){
  let input=val('arr').replaceAll('，',','),a=input?input.split(',').map(x=>x.trim()?Number(x):NaN):[],init=$('init').selectedIndex,gt=!$('op').selectedIndex
  report='';$('labHint').textContent='';$('trace').innerHTML='';$('tests').innerHTML='';$('snippet').textContent=''
  if(a.length>50||a.some(x=>!Number.isSafeInteger(x))||input&&!input.split(',').every(x=>/^[+-]?\d+$/.test(x.trim()))){$('trace').textContent='請輸入最多 50 個十進位整數，限安全整數範圍 ±9007199254740991，請檢查逗號。';return}
- let show=x=>x===null&&val('language')==='Python'?'None':String(x);let trace=[],lines=[...cases,a].map((arr,i)=>{
+ let show=x=>val('language')==='Python'?(x===null?'None':x===-Infinity?'-inf':String(x)):String(x);let trace=[],lines=[...cases,a].map((arr,i)=>{
  let m=arr.length?[0,arr[0],-Infinity][init]:null
- arr.forEach((x,j)=>{let old=m;if(gt?x>m:x<m)m=x;if(i===cases.length)trace.push([j,x,old,m])})
+ arr.forEach((x,j)=>{let old=m;if(gt?x>m:x<m)m=x;if(i===cases.length)trace.push([j,x,show(old),show(m)])})
  let expected=arr.length?Math.max(...arr):null
  return {arr,expected,m,ok:expected===m}})
  snippet=`function maximum(a) {\n  if (!a.length) return null;\n  let best = ${['0','a[0]','-Infinity'][init]};\n  for (const x of a) {\n    if (x ${gt?'>':'<'} best) best = x;\n  }\n  return best;\n}`
@@ -224,7 +230,7 @@ function runLab(){
  if(val('language')==='Python')$('snippet').textContent=pythonSource.split('\nassert')[0]
  let fail=lines.filter(x=>!x.ok).sort((a,b)=>a.arr.length-b.arr.length)[0]
  $('labHint').textContent=fail?`先用 [${fail.arr}] 重現錯誤。${!gt?'請比較小於和大於會留下哪一個值。':'檢查初始值是否來自輸入。'}`:'全部通過。試著新增反例，並口述空串列的處理方式。'
- report=`教師測試：最大值 ${lines.length-lines.filter(x=>!x.ok).length}/${lines.length} 通過。輸入 [${a}] 得 ${show(lines.at(-1).m)}。`+(fail?`反例 [${fail.arr}] 預期 ${fail.expected}，得到 ${fail.m}。`:'')
+ report=`教師測試：最大值 ${lines.length-lines.filter(x=>!x.ok).length}/${lines.length} 通過。輸入 [${a}] 得 ${show(lines.at(-1).m)}。`+(fail?`反例 [${fail.arr}] 預期 ${show(fail.expected)}，得到 ${show(fail.m)}。`:'')
  report+=' 自訂測試'+(cases.some(x=>JSON.stringify(x)===JSON.stringify(a))?'與內建重複，合計 '+cases.length+' 種不同輸入。':'為新增案例。')
  $('trace').innerHTML=table(['索引','輸入','原值','更新後'],trace)
  $('tests').innerHTML=`<p class="rule">${esc(report)}</p>`+table(['輸入','預期','實測'],lines.map(x=>[x.arr.length>5?`<details><summary>${x.arr.length} 項</summary><div class="wrap">[${x.arr}]</div></details>`:'['+x.arr+']',show(x.expected),`<span class="pill ${x.ok?'':'red'}">${show(x.m)}</span>`]))
@@ -307,7 +313,7 @@ async function action(k,id){
  case 'draft':if(r.draft&&r.audience===role&&r.draft.trim()===val('draft')){go(5);toast('相同稿件，保留原審核和結案狀態');break}if(!val('draft'))throw Error('請先寫回饋');remember(r);change(r);r.audience=role;r[role]=r.draft=val('draft');await save('已送內部審核');go(5);break
  case 'reject':change(r);return save('已撤回')
  case 'approve':if(unmatched(r,r.draft).length){pop('逐句核對新增內容',`<p>下列語句不同於模板，請先核對原始紀錄。</p><p>${esc(source(r))}</p>${unmatched(r,r.draft).map(t=>`<label class="row"><input type="checkbox" class="evidence" style="width:auto">${esc(t)}</label>`).join('')}${btn('verified','已核對每句，核准','')}`);break}
- case 'verified':if(document.querySelector('.evidence:not(:checked)'))throw Error('請逐句確認');if(warn(r).length)throw Error(warn(r).join('、'));r.approved=new Date().toISOString();return save('已核准')
+ case 'verified':if(unmatched(r,r.draft).length&&(!modal.open||modal.querySelectorAll('.evidence:checked').length!==unmatched(r,r.draft).length))throw Error('請逐句確認');if(warn(r).length)throw Error(warn(r).join('、'));r.approved=new Date().toISOString();return save('已核准')
  case 'closecase':r.done=!r.done;return save(r.done?'追蹤結案':'重新開啟')
  case 'event':if(r.approved)savefile('課堂紀錄.json',JSON.stringify({...payload(r),receipts:r.hook||{},student:r.student,alias:r.alias,group:r.group,audience:r.audience,round:roundOf(r),course:mapped(r),day:r.day,stop:r.stop,feedback:r.draft,contact:''},null,2));break
  case 'guess':$('why').innerHTML=`<p>${val('guess').replace(/[\[\]\s]/g,'').replaceAll('，',',')==='0,1,2'?'正確':'再看一次內圈的起點'}。Notion AI 回答 [0,1,2]，以 Python 實跑相符。</p>${table(['i','j','i+j'],[[0,0,0],[0,1,1],[1,1,2]])}`;break
