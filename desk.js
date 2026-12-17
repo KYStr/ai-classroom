@@ -17,7 +17,7 @@ function warn(r,d=r.draft){
  if(r.mode==='線上'&&d.includes('動腦時間'))a.push('線上課不可包含動腦時間')
  if(!r.complete&&(!d.replaceAll(" ","").includes(r.stop.replaceAll(" ",""))||/已(經)?完成|全部完成/.test(d)))a.push('未完成章節與文字不符')
  if(r.score===null&&/\d+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
- let nums=s=>s.match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
+ let nums=s=>s.match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d.split(/([。！？\n])/).map(s=>/建議|下次|挑戰|請|可以|試著|在家|不妨/.test(s)?s.replace(/\d+(?:\.\d+)?\s*(?:分鐘|小時|秒鐘|秒|次|組|題|天|週)/g,''):s).join(' ')).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
  let scores=Array.from(d.normalize('NFKC').matchAll(/(-?\d+(?:\.\d+)?)\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)/g),m=>Number(m[1]))
  if(scores.some(v=>v!==r.score)||/(?:成績|分數|獲得|考了|得了|得到|拿到|本次|這次|測驗|練習|得分|考)\s*[是為：:]?\s*[零一二三四五六七八九十百]+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段|小心)|[零一二三四五六七八九十百]{2,}\s*分(?=[，。！,.!]|$)/.test(d))a.push('文字成績與成績欄不符，請用阿拉伯數字')
  if(d.length<24||!/(下次|練習|挑戰|試試|下一步|可以|建議|請|協助)/.test(d))a.push('請寫出具體觀察及下一步')
@@ -189,8 +189,8 @@ async function png(){
  if(!data)throw Error('圖檔未就緒');savefile(visuals[art][0]+'.png',data)
 }
 const cases=[[-2,-9,-6],[-8],[],[0],[4,4],[3,9,-2],[2,1]]
-function code(){return `<div class="two"><section class="stack"><div class="rule">${esc(row().alias+' · '+row().unit+' R'+roundOf(row()))}　${['函式','迴圈'].includes(row().unit)?btn('exercise:'+row().unit,'開始本堂實驗','compact'):''}</div><h2>反例實驗 · 最大值為何是零？</h2><div class="row">${btn('studentCase','作品判讀練習','ghost','scan-search')+btn('exercise:迴圈','迴圈邊界實驗')+btn('exercise:函式','函式回傳實驗')}</div><p>規格是傳回陣列中最大的數，空陣列在 Python 回傳 None，在 JavaScript 回傳 null。改變起點和比較方向，觀察每一次更新。</p>${field('arr','十進位整數 · 逗號分隔，留空代表空陣列',row().lab?.input??'-7,-3,-10')}<div class="pair">${select('init','初始值',['0','第一項','負無限大'],row().lab?.init||'0')+select('op','更新條件',['大於','小於'],row().lab?.op||'大於')}</div>${select('language','程式語言',['Python','JavaScript'],row().lab?.language||'Python')}<pre class="code wrap" id="snippet"></pre><div id="trace"></div><div class="row">${btn('fix','套用修正')+btn('js','JavaScript＋測試')+btn('python','Python＋測試')+aiBtn('除錯')}</div></section>
- <section><h2>自動測試</h2><div id="tests"></div><p>先拿單一負數找出最小反例。測試是教師準備的教材，學生是否完成須另行觀察。</p>${btn('attach','附到 '+row().alias+' 的紀錄並重審','')}<div class="rule">已存快照　${esc(row().tests||'尚未附加')}</div><small>附加時保留舊稿供比對，取消原核准。</small>${link(1,'寫回饋','link')}</section></div>`}
+function code(){return `<div class="two"><section class="stack"><div class="rule">${esc(row().alias+' · '+row().unit+' R'+roundOf(row()))}　${arrayUnit()?'　最大值與初始值':'　目前單元'}</div>${otherLab()}<h2>${arrayUnit()?'反例實驗':'延伸教材'} · 最大值為何是零？</h2><div class="row">${btn('studentCase','作品判讀練習','ghost','scan-search')+btn('exercise:迴圈','迴圈邊界實驗')+btn('exercise:函式','函式回傳實驗')}</div><p>規格是傳回陣列中最大的數，空陣列在 Python 回傳 None，在 JavaScript 回傳 null。改變起點和比較方向，觀察每一次更新。</p>${field('arr','十進位整數 · 逗號分隔，留空代表空陣列',row().lab?.input??'-7,-3,-10')}<div class="pair">${select('init','初始值',['0','第一項','負無限大'],row().lab?.init||'0')+select('op','更新條件',['大於','小於'],row().lab?.op||'大於')}</div>${select('language','程式語言',['Python','JavaScript'],row().lab?.language||'Python')}<pre class="code wrap" id="snippet"></pre><div id="trace"></div><div class="row">${btn('fix','套用修正')+btn('js','JavaScript＋測試')+btn('python','Python＋測試')+aiBtn('除錯')}</div></section>
+ <section><h2>自動測試</h2><div id="tests"></div><p>先拿單一負數找出最小反例。測試是教師準備的教材，學生是否完成須另行觀察。</p>${arrayUnit()?btn('attach','附到 '+row().alias+' 的紀錄並重審',''):'<div class="alert">這是陣列延伸題。切換到陣列課後才能附加。</div>'}<div class="rule">已存快照　${esc(row().tests||'尚未附加')}</div><small>附加時保留舊稿供比對，取消原核准。</small>${link(1,'寫回饋','link')}</section></div>`}
 let report,snippet,pythonSource
 function runLab(){
  let input=val('arr').replaceAll('，',','),a=input?input.split(',').map(x=>x.trim()?Number(x):NaN):[],init=$('init').selectedIndex,gt=!$('op').selectedIndex
@@ -314,7 +314,7 @@ async function action(k,id){
  case 'execute':exerciseExercise();break
  case 'attachExtra':if(!r.unit.includes(problem))throw Error('本堂為 '+r.unit+'，不可將'+problem+'測試附入。請切換目前課堂。');if(!extraResult||extraKey!==JSON.stringify([row().id,problem,val('val'),val('variant')]))throw Error('請依目前輸入重新測試');clearDraft(r);r.tests=extraResult;return save('已附教師測試，舊稿可比對')
  case 'fix':$('init').selectedIndex=1;$('op').selectedIndex=0;runLab();break
- case 'python':case 'js':case 'attach':if(!report)throw Error('請修正輸入');if(k==='js')return savefile('maximum.js',snippet);if(k==='python')return savefile('maximum.py',pythonSource);if(!r.unit.includes('陣列')&&!r.unit.includes('串列')&&!r.unit.includes('最大值'))throw Error('目前為 '+r.unit+'，請先切換到陣列課或選擇符合單元的實驗。');clearDraft(r);r.lab={language:val('language'),input:val('arr'),init:val('init'),op:val('op')};r.tests=report;return save('已附教師測試，請重新撰寫回饋')
+ case 'python':case 'js':case 'attach':if(!report)throw Error('請修正輸入');if(k==='js')return savefile('maximum.js',snippet);if(k==='python')return savefile('maximum.py',pythonSource);if(!arrayUnit())throw Error('目前為 '+r.unit+'，請先切換到陣列課或選擇符合單元的實驗。');clearDraft(r);r.lab={language:val('language'),input:val('arr'),init:val('init'),op:val('op')};r.tests=report;return save('已附教師測試，請重新撰寫回饋')
  case 'plan':return plan()
  case 'accept':return putPlan(agents.map((_,i)=>val('agent'+i)),true)
  case 'lesson':let p=currentPlan();if(!p?.ok||!schedule()||JSON.stringify(p.times)!==JSON.stringify(planM)||p.parts.some((x,i)=>x!==val('agent'+i)))throw Error('請先核定目前教案');savefile(r.unit+'共備.md',planText()+'\n'+rubric().map(x=>x.join('　')).join('\n')+'\n'+p.parts.map((x,i)=>'## '+agents[i]+'\n'+x).join('\n'));break
@@ -332,8 +332,8 @@ document.addEventListener('click',async e=>{
 })
 document.addEventListener('change',async e=>{
  let {id,value,files}=e.target
- if(id==='class'||id==='record'){pick(id==='class'?S.rows.find(x=>x.group===value).id:value);render()}
- if(id==='role'){role=value;render()}
+ if(id==='class'||id==='record'){pick(id==='class'?S.rows.find(x=>x.group===value).id:value);render();$(id)?.focus({preventScroll:true})}
+ if(id==='role'){role=value;render();$('role').focus({preventScroll:true})}
  if(id==='fil'){dbPage=0;fil=value;filter()}
  if(id==='view'){dbPage=0;mode=value;filter()}
  if(id==='file')try{await importFile(files[0])}catch(err){toast(err.message)}
@@ -467,7 +467,7 @@ function rubric(){
  let a=stats(unit()),ready=unit().filter(z=>statusOf(z)==='已完成').length,pending=unit().filter(z=>statusOf(z)==='進行中').length,single=unit().length===1
  return [['暖身',single?'個別作答，再向老師口述':'先個別作答，再同桌比對',q[0]],...(a.miss?[['待補交 '+a.miss+' 人','先展示原作，定位未完成章節','能指出停在哪一步，約定下次驗收']]:[]),...(a.low?[['補練 '+a.low+' 人',q[1],'逐步口述並獨立重跑，兩次一致']]:[]),...(pending?[['成績達標但未完成 '+pending+' 人','先依停留章節補完，再做進階任務','重現原題並展示完整可執行作品']]:[]),...(ready?[['完成且達標 '+ready+' 人',q[2],single?'自己重跑並向老師解釋兩組輸入的差異':'交換作品，解釋兩組輸入的差異']]:[]),['卡關追問',q[3],'只給提示，保留一次自行修正機會'],['出口評量','預測、追蹤、解釋各 1 分','完成作品且達 2 分才進階，其餘下堂以反例重測']]
 }
-function scaffold(){return `<section><h2>分組教學與驗收依據</h2><p>${unit().length===1?'個別指導 · 教師代替同儕提問':'分組練習'}　｜　${unit().filter(z=>!z.complete).length} 份作品尚未完成，優先補完。</p><div class="pair">${rubric().map(([label,t,c])=>`<div class="line"><span class="pill">${esc(label)}</span><p>${esc(t)}</p><small>${esc(c)}</small></div>`).join('')}</div></section>`}
+function scaffold(){return `<section><h2>分組教學與驗收依據</h2><p>${unit().length===1?'個別指導 · 教師代替同儕提問':'分組練習'}　｜　${unit().some(z=>!z.complete)?unit().filter(z=>!z.complete).length+' 份作品尚未完成，優先補完。':stats(unit()).low||stats(unit()).miss?'作品已完成，請依成績和繳交狀態追蹤。':'全員完成且達標，可進入延伸挑戰。'}</p><div class="pair">${rubric().map(([label,t,c])=>`<div class="line"><span class="pill">${esc(label)}</span><p>${esc(t)}</p><small>${esc(c)}</small></div>`).join('')}</div></section>`}
 
 
 function phaseName(x){return unit().length===1?({'分組實作':'獨立實作','互評':'師生核對'}[x]||x):x}
@@ -525,5 +525,14 @@ function validateTimes(parts){
   let i=['暖身','示範','實作','互評','出口題'].indexOf(name==='師生核對'?'互評':name)
   if(Number(n)!==planM[i])throw Error(name+'的文字與時程不符，請改成 '+planM[i]+' 分或刪除重複時數。')
  }
+}
+
+
+function arrayUnit(){return /陣列|串列|最大值/.test(row().unit)}
+function otherLab(){
+ if(arrayUnit())return ''
+ let t=['迴圈','函式'].find(x=>row().unit.includes(x))
+ if(!t)return '<div class="alert">本堂沒有對應實驗。可以自由試題，無法附加到此課。</div>'
+ return `<div class="board"><h2>${t==='迴圈'?'本堂實驗 · 終點要算進去嗎？':'本堂實驗 · 印出和回傳有何不同？'}</h2><p>${esc(lessons[t][0])}</p>${btn('exercise:'+t,'開始本堂實驗','','play')}</div>`
 }
 
