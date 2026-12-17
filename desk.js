@@ -103,9 +103,10 @@ function db(){let r=row();return `<section class="stack"><div class="split"><h2>
 <div class="pair"><section><div class="split"><h2>${esc(person(r))} · 學習軌跡</h2>${btn('retest','重測','ghost compact')+btn('next','續開一堂','ghost compact')}</div>${mine().map(x=>`<div class="line">${btn('select:'+x.id,x.day+'　'+x.unit+' R'+roundOf(x)+' · '+(x.score??'缺交'),r===x?'compact':'compact ghost')}<p>${esc(x.proof)}</p><small>下一步　${esc(assignment(x))}</small></div>`).join('')}</section><section><div class="split"><h2>${esc(mapped(r))}</h2>${btn('edit','編輯紀錄')}</div><p>${esc(source(r))}</p>${link(1,'撰寫回饋','btn')}<p>Notion 交換用識別碼　${esc(r.id)}</p><small>預設匯出目前班級的篩選結果，含所有分頁。聯絡欄固定留白。從資料管理匯回，依識別碼預覽更新。</small></section></div>
 <section id="library"><div class="split"><h2>知識庫</h2>${btn('notion','Notion AI 驗收題實測','ghost','sparkles')}</div>${field('find','搜尋教師講義 · '+notes.length+' 頁','示範')}<div id="hits"></div>${link(7,'帶入共備')}</section>`}
 function selectedRows(){return group().filter(x=>(fil==='全部'||statusOf(x)===fil||fil==='已結案'&&x.done||fil==='未結案'&&!x.done&&statusOf(x)!=='已完成'&&latest(x))&&[x.student,x.alias,x.proof,x.unit,x.next].join(' ').toLowerCase().includes(query.toLowerCase()))}
-let dbPage=0
+let dbPage=0,dbSize=0
+function pageSize(){return dbPage&&dbSize?dbSize:(matchMedia('(max-width:700px)').matches?5:9)}
 function filter(){
- let all=selectedRows(),d=mode==='日期',keys=d?unique(all.map(x=>x.day)).sort():statuses.slice(1),paged=!d&&mode!=='看板',size=matchMedia('(max-width:700px)').matches?5:9
+ let all=selectedRows(),d=mode==='日期',keys=d?unique(all.map(x=>x.day)).sort():statuses.slice(1),paged=!d&&mode!=='看板',size=dbSize=pageSize()
  if(dbPage*size>=all.length)dbPage=0
  let a=paged?all.slice(dbPage*size,dbPage*size+size):all
  $('filterNotice').innerHTML=all.includes(row())?'':`<div class="alert">目前選取 ${esc(person(row())+' · '+row().unit)}，不在篩選結果內。請先選取要處理的課堂。${all.length?btn('select:'+all[0].id,'查看 '+person(all[0])+' · '+all[0].unit,'compact ghost'):''}</div>`
@@ -275,7 +276,7 @@ function timing(){return phases.map((x,i)=>phaseName(x)+planM[i]+' 分').join('�
 function currentPlan(){let p=S.plans[planKey()];return p?.key===sign()?p:null}
 function team(){
  let r=row(),draft=temp('plan'),p=draft||S.plans[planKey()],stale=p&&p.key!==sign();if(stale)p={...p,ok:false};planM=p?.times||[10,35,50,15,10]
- return `<section class="stack"><div class="split"><h2>19:00 – 21:00　${esc(r.unit)}</h2>${unit().some(z=>lessonLanguage(z)!==lessonLanguage())?'<p class="rule">混合教材班，統計涵蓋全班。教案分語言核定，目前為 '+lessonLanguage()+'。</p>':''}${stale?'<div class="alert">課堂依據已更新。以下保留原教案供修訂，舊核定已失效。請比對新分組、證據與引用後重新核定。</div>':''}${btn('library','選取講義')}</div><p>${esc(brief())}</p><div class="row">${phases.map((x,i)=>field('min'+i,phaseName(x),planM[i],'number','min="1" max="116" style="width:95px"')).join('')}</div><div id="schedule"></div><div class="wrap">${esc(refs()||'尚未附加講義。可從學生資料庫下方搜尋教師筆記。')}</div><div class="row">${btn('plan','依現況編排','')+(temp('previous')?btn('previousPlan','取回先前教案','ghost','undo-2'):'')+aiBtn('教案')+btn('example','看三次模型交接','link')}</div></section>
+ return `<section class="stack"><div class="split"><h2>19:00 – 21:00　${esc(r.unit)}</h2>${unit().some(z=>lessonLanguage(z)!==lessonLanguage())?'<p class="rule">混合教材班，統計涵蓋全班。教案分語言核定，目前為 '+lessonLanguage()+'。</p>':''}${stale?'<div class="alert">課堂依據已更新。以下保留原教案供修訂，舊核定已失效。請按「依現況編排」更新分組，舊版會保留供比對。</div>':''}${btn('library','選取講義')}</div><p>${esc(brief())}</p><div class="row">${phases.map((x,i)=>field('min'+i,phaseName(x),planM[i],'number','min="1" max="116" style="width:95px"')).join('')}</div><div id="schedule"></div><div class="wrap">${esc(refs()||'尚未附加講義。可從學生資料庫下方搜尋教師筆記。')}</div><div class="row">${btn('plan','依現況編排','')+(temp('previous')?btn('previousPlan','取回先前教案','ghost','undo-2'):'')+aiBtn('教案')+btn('example','看三次模型交接','link')}</div></section>
  ${scaffold()}<div class="three">${agents.map((t,i)=>`<section class="stack"><h2>0${i+1}　${t}</h2>${area('agent'+i,['設計輸入與預期','找反例與風險','修訂後的驗收題'][i],p?.parts[i]||'',9)}</section>`).join('')}</div>
  <section><div class="split"><div><h2 id="planState">${p?.ok?'教師已核定':'等待教師驗收'}</h2><p>檢查分組、時間、題目與答案。成績或引用改變後須重新共備。</p></div><div class="row">${btn('accept','核定並儲存','')+btn('lesson','匯出教案')+link(4,'設計教材','link')}</div></div></section>`}
 function schedule(){
@@ -339,7 +340,7 @@ async function action(k,id){
  case 'csv':csv(selectedRows());break
  case 'csvAll':pop('確認跨班匯出',`<p>將下載所有班級共 ${S.rows.length} 筆，含分數、代碼與課堂觀察。請妥善保管。</p>${btn('exportAll','確認匯出所有班級','')}`);break
  case 'exportAll':csv(S.rows);modal.close();break
- case 'prev':case 'more':dbPage=Math.max(0,Math.min(Math.ceil(selectedRows().length/(matchMedia('(max-width:700px)').matches?5:9))-1,dbPage+(k==='prev'?-1:1)));filter();$('q').scrollIntoView({block:'center'});break
+ case 'prev':case 'more':dbPage=Math.max(0,Math.min(Math.ceil(selectedRows().length/pageSize())-1,dbPage+(k==='prev'?-1:1)));filter();$('q').scrollIntoView({block:'center'});break
  case 'jump':{let section=document.querySelectorAll('#screen section:not(section section)')[+id];if(section){section.tabIndex=-1;section.focus({preventScroll:true});section.scrollIntoView({block:'start'})}break}
  case 'top':window.scrollTo(0,0);break
  case 'retest':case 'edit':case 'new':case 'next':editor(x,k);break
@@ -394,7 +395,7 @@ async function action(k,id){
  case 'plan':if(S.plans[planKey()]||temp('plan')?.parts.some(Boolean))return pop('保留目前教案？',`<p>重新編排會產生新草稿。舊版本可透過「取回先前教案」還原。</p>${btn('replacePlan','保留舊版並重新編排','')}`);return plan()
  case 'replacePlan':return plan()
  case 'previousPlan':{let old=temp('previous');if(!old)throw Error('找不到前一版');if(!old.ok||old.key!==sign()){temp('previous',temp('plan')||S.plans[planKey()]);temp('plan',{...old,ok:false});render();toast('已取回先前草稿，可繼續編輯');break}planM=old.times;old.times.forEach((t,i)=>$('min'+i).value=t);return putPlan(old.parts,old.ok&&old.key===sign())}
- case 'accept':return putPlan(agents.map((_,i)=>val('agent'+i)),true)
+ case 'accept':{let fields=agents.map((_,i)=>val('agent'+i)),basis=temp('plan')||S.plans[planKey()];if(basis&&basis.key!==sign()){validateTimes(fields);throw Error('教案與最新課堂資料不符，請按「依現況編排」更新分組。舊版會保留供比對。')}return putPlan(fields,true)}
  case 'lesson':let p=currentPlan();if(p)validateTimes(p.parts);if(!p?.ok||!schedule()||JSON.stringify(p.times)!==JSON.stringify(planM)||p.parts.some((x,i)=>x!==val('agent'+i)))throw Error('請先核定目前教案');savefile(r.unit+'共備.md',p.snapshot||lessonBody(p.parts));break
  case 'ai':ask(id);break
  case 'example':archive('教案');break
@@ -424,10 +425,10 @@ document.addEventListener('input',e=>{
  if(id==='draft'){cacheDraft(value);$('check').innerHTML=check(value)}
  if(['title','body','line','image','size'].includes(id)){preview()}
  if(['arr','init','op','language'].includes(id)){cacheLab();runLab()}
- if(id.startsWith('min'))schedule();if(/^min[0-4]$|^agent[012]$/.test(id)){temp('plan',{times:planM,key:sign(),parts:agents.map((_,i)=>$('agent'+i).value),ok:false});if($('planState'))$('planState').textContent='已暫存，待核定'}
+ if(id.startsWith('min'))schedule();if(/^min[0-4]$|^agent[012]$/.test(id)){temp('plan',{times:planM,key:temp('plan')?.key||S.plans[planKey()]?.key||sign(),parts:agents.map((_,i)=>$('agent'+i).value),ok:false});if($('planState'))$('planState').textContent='已暫存，待核定'}
 })
 window.addEventListener('resize',scale)
-matchMedia('(max-width:700px)').addEventListener('change',e=>{if(page===3&&$('results')){let anchor=$('results').querySelector('[data-act^="edit:"]')?.dataset.act;dbPage=Math.floor(dbPage*(e.matches?9/5:5/9));filter();if(anchor){let b=[...$('results').querySelectorAll('[data-act]')].find(x=>x.dataset.act===anchor);if(b&&dbPage){let node=b.closest('tr,.line')||b;node.style.outline='2px solid #19735e';node.style.outlineOffset='-2px';node.scrollIntoView({block:'center'})}}}else dbPage=0})
+matchMedia('(max-width:700px)').addEventListener('change',e=>{if(page===3&&$('results')){let anchor=$('results').querySelector('[data-act^="edit:"]')?.dataset.act;filter();if(anchor){let b=[...$('results').querySelectorAll('[data-act]')].find(x=>x.dataset.act===anchor);if(b&&dbPage){let node=b.closest('tr,.line')||b;node.style.outline='2px solid #19735e';node.style.outlineOffset='-2px';node.scrollIntoView({block:'center'})}}}})
 window.addEventListener('hashchange',()=>{if(guardEdit()){history.replaceState(null,'','#'+page);$('proof')?.focus();return}trial=false;modal.close();render();window.scrollTo(0,0)})
 async function boot(){
  ;[notes,examples]=await Promise.all(['notes','examples'].map(x=>fetch(x+'.json').then(r=>r.json())))
@@ -641,7 +642,7 @@ function validateTimes(parts){
   for(let [,n] of text.normalize('NFKC').matchAll(/(?:總分|分數總和|成績總和|得分合計|成績加總|分數加總)[共為是有計:約\s]*(\d+(?:\.\d+)?)/g))if(+n!==totals.sum)throw Error('總分與實繳統計不符，請核對 '+totals.sum+'。')
   for(let [,n] of text.normalize('NFKC').matchAll(/(?:全班|班級|本班|本單元|總人數|本次|本堂|這次|課堂|班上)[共有計合為是:約\s]*(\d+)\s*(?:人|位|名)/g))if(+n!==unit().length)throw Error('人數與本回合不符，目前共 '+unit().length+' 人。')
   for(let [,n] of text.normalize('NFKC').matchAll(/(?:平均(?:成績|分數|分)?|均分)[為是有:約\s]*(\d+(?:\.\d+)?)(?![\d.]|\s*(?:分鐘|秒|題|次))/g))if(!totals.n||+n!==Number(totals.avg))throw Error('平均與實繳統計不符，請核對 '+totals.avg+'。')
-  for(let [,label,n] of text.normalize('NFKC').matchAll(/(待補交|缺交|需補練|實繳|成績達標但未完成|完成且達標)[：:共計為有約\s]*(\d+)\s*(?:人|位|筆)/g)){
+  for(let [,label,n] of text.normalize('NFKC').matchAll(/(待補交|缺交|需補練|實繳|成績達標但未完成|完成且達標)[（(：:共計為有約\s]*(\d+)\s*(?:人|位|筆)/g)){
    if(+n!==expected[label])throw Error(label+'數量與最新統計不符，應為 '+expected[label]+'。請修改或依現況重新編排。')
   }
  }
@@ -708,7 +709,7 @@ function timeText(text){
 function punctuate(s){return /[。！？?!；.]$/.test(s)?s:s+'。'}
 
 
-function currentClaims(s){return s.normalize('NFKC').replace(/(?:下次|下一次|下回|下堂|未來|下週)(?:的)?(?:目標|希望|力拚|挑戰|爭取|期望)[為是達到提高至能拿考取:\s]*\d+(?:\.\d+)?\s*分/g,'目標').replace(/(?:是否|有沒有|是不是|能否確認)(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交了)|(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業)了?嗎/g,'').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
+function currentClaims(s){return s.normalize('NFKC').replace(/(?:下次|下一次|下回|下堂|未來|下週)(?:的)?(?:目標|希望|力拚|挑戰|爭取|期望)[為是達到提高至能拿考取:\s]*\d+(?:\.\d+)?\s*分/g,'目標').replace(/(?:是否|有沒有|是不是|能否確認)(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交了)|(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交|繳|交出|繳完|做完)了?(?:嗎|沒|嗎呢)/g,'').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
 function topic(s){
  if(scratch()){
  if(s.includes('迴圈'))return ['在 Scratch 將 x 設為 0，重複 4 次，每次把 x 改變 10。','把移動積木誤放在重複積木外，只會移動一次。比較最後位置 10 與 40。','基礎組逐次記錄 x，進階組改成向左。出口題：從 x 為 0 開始，重複 3 次，每次改變 −10，最後在哪裡？答案是 −30。']
