@@ -17,10 +17,11 @@ function warn(r,d=r.draft){
  let original=d;d=currentClaims(d)
  if(r.mode==='線上'&&d.includes('動腦時間'))a.push('線上課不可包含動腦時間')
  if(!r.complete&&(!original.replaceAll(" ","").includes(r.stop.replaceAll(" ",""))||/(?:全部|全數|整堂課|課程|本課|本堂課|本單元)(?:已經?|都)?完成|已(?:經)?完成(?:了)?(?:本堂|整堂|所有|全部|整個|課程|本課|本單元|整份|[。！!，,]|$)/.test(d)))a.push('未完成章節與文字不符')
- if(r.score===null&&/\d+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|(?:繳交|提交|上傳|補交|交作業|交件)(?:已)?(?:完成|完畢|成功|完了)|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
+ if(r.score===null&&/\d+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|交了作業|繳了作業|(?:繳交|提交|上傳|補交|補繳|交作業|交件|交|繳)(?:已)?(?:完成|完畢|成功|完了|好了|妥了|清了|出來了|了(?!嗎))|(?:作業|作品)(?:都|也|已經|有)?(?:交上來|繳上來|交出|交回|上傳了)|(?:作業|作品)(?:已經?)?收到|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
  let nums=s=>s.match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d.split(/([。！？\n])/).map(s=>/建議|下次|挑戰|請|可以|試著|在家|不妨/.test(s)?s.replace(/\d+(?:\.\d+)?\s*(?:分鐘|小時|秒鐘|秒|次|組|題|天|週)/g,'').replace(/[\[［][\s\d,，+−.–-]*[\]］]/g,'').replace(/(?:輸入|測試|試試|嘗試|代入|換成|改成|例子|範例)\s*[:：]?\s*[−-]?\d+(?:\.\d+)?/g,''):s).join(' ')).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
  let scores=Array.from(d.normalize('NFKC').matchAll(/(-?\d+(?:\.\d+)?)\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)/g),m=>Number(m[1]))
  for(let m of d.normalize('NFKC').matchAll(/(?:成績|分數|得分|拿到|考到|考了|獲得|評量結果|測驗結果)[\s:為是約有共計達到得了]*(-?\d+(?:\.\d+)?)(?![\d.]|\s*(?:分鐘|組|題|次|個|小時|秒|項|筆))/g))scores.push(Number(m[1]))
+ if(r.score!==100&&/(?:得|拿|考|獲|為|是|次|驗|業|習|績|數|了|到|評|分)\s*(?:了|到|了個)?滿分|滿分[了！!。]/.test(d))a.push('滿分敘述與成績不符')
  if(scores.some(v=>v!==r.score)||/(?:成績|分數|獲得|考了|得了|得到|拿到|本次|這次|測驗|練習|得分|考)\s*[是為：:]?\s*[零一二三四五六七八九十百]+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段|小心)|[零一二三四五六七八九十百]{2,}\s*分(?=[，。！,.!]|$)/.test(d))a.push('文字成績與成績欄不符，請用阿拉伯數字')
  if(original.length<24||!/(下次|練習|挑戰|試試|下一步|可以|建議|請|協助)/.test(d))a.push('請寫出具體觀察及下一步')
  if(r.complete&&/尚未完成課程|課程尚未完成|還沒完成/.test(d))a.push('完成狀態矛盾')
@@ -251,7 +252,7 @@ function planText(){return (unit().length===1?'僅一位學生。個別實作與
 async function putPlan(parts,ok=false){if(!ok&&unit().length===1)parts=parts.map(s=>s.replaceAll('基礎組','先自行').replaceAll('進階組','完成後再').replaceAll('實作組','個別實作'));if(!schedule())throw Error('請先修正時程');if(ok){validateTimes(parts);if(unit().length===1&&/基礎組|進階組|實作組|交換作品|兩人一組|互相評分|同學互評|兩人互評/.test(parts[2]))throw Error('個別教學請改為教師核對或自行檢查。')}if(ok&&/分數\s*>\s*0(?!\d)/.test(parts[2].normalize('NFKC')))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');let prev=currentPlan()?.ok?currentPlan():temp('plan')||S.plans[courseKey()];if(prev&&prev.parts.every(x=>x.length>=12)&&prev.times.every(n=>n>0)&&prev.times.reduce((a,b)=>a+b,0)===120)temp('previous',prev);S.plans[courseKey()]={parts,times:planM,ok,key:sign()};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
 function plan(){
  let x=row(),special=topic(x.unit);if(special)return putPlan([workshop()+special[0]+' 先做「'+x.next+'」。',special[1]+(stats(unit()).miss?' 缺交者先確認先前作品。':''),special[2].replace('進階組',unit().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')])
- let arr=x.unit.includes('陣列')
+ let arr=arrayUnit()
  return putPlan([workshop()+`以「${x.next}」開始。${arr?'輸入 [-7,-3,-10]，預測最大值，再逐步記錄。':'先讓學生示範原作，再換一組輸入重試。'}`,`${stats(unit()).miss?'待補交 '+stats(unit()).miss+' 人需先確認原作。':''}${arr?'初始為零會錯過所有負值。用 [-8] 測一次。':unit().length===1?'只看成品無法確認理解，請學生向老師逐步演示並解釋。':'只看成品無法確認理解，交換作品並要求說明每一步。'}`,`實作組：${assignment(x)}。${unit().some(z=>statusOf(z)==='已完成')?'進階組自訂反例。':''}${unit().length>1?'兩人互評。':'先自評，再由老師追問。'}\n出口題：${arr?'[-7,-3,-10] 最大值？答案 −3，從第一項開始比較。':'針對「'+x.next+'」交付兩份測試紀錄。甲只附成品，乙列輸入、預測、實測和差異。哪一份可以複驗？答案為乙。請在自己的作品更改一個輸入，補上同樣四欄。'}`])}
 let task,answer
 function archive(t){
@@ -529,7 +530,7 @@ function assignment(r){
  if(!r)return ''
  let s=r.next
  if(r.score===null)return '展示原作與卡住的位置，再'+s
- if(r.unit==='陣列'&&s==='用全負數陣列測試初始值'){
+ if(arrayUnit(r)&&s==='用全負數陣列測試初始值'){
   if(r.proof.includes('驗證最大值'))return '加入空串列，說明為什麼不能直接讀第一項'
   if(r.complete)return '比較全負數與含零的兩組串列，記錄最大值'
   if(r.score<50)return '從單一負數開始，圈出錯誤的零初始值'
@@ -588,7 +589,7 @@ function validateTimes(parts){
 }
 
 
-function arrayUnit(){return /陣列|串列|最大值/.test(row().unit)}
+function arrayUnit(r=row()){return /陣列|串列|最大值|列表|array|\blist\b|maximum/i.test(r.unit)}
 function otherLab(){
  if(arrayUnit())return ''
  let t=['迴圈','函式'].find(x=>row().unit.includes(x))
@@ -599,7 +600,7 @@ function otherLab(){
 
 function useLine(t){temp('lastart'+art,artEdit());
  $('title').value=row().unit+'挑戰';$('line').value=pendingArt==='adopt'?'下次上課　帶來測試結果':'課堂任務　預測後再驗證'
- diagramSteps=null;$('image').selectedIndex=row().unit.includes('迴圈')?2:row().unit.includes('陣列')?1:0
+ diagramSteps=null;$('image').selectedIndex=row().unit.includes('迴圈')?2:arrayUnit()?1:0
  $('body').value=t;preview()
 }
 

@@ -34,3 +34,8 @@
 #toast{pointer-events:none}#toast:not(:empty){bottom:12px;max-width:min(90vw,480px);font-size:14px}main{padding-bottom:90px}
 #tests table{width:100%;table-layout:fixed}#tests td,#tests th,#tests td .pill{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:8px 4px}#tests td .pill{display:inline-block;max-width:100%}#tests details{padding:3px}#filterNotice:empty,.artCaption{display:none}@media(max-width:700px){.artCaption{display:block;white-space:normal;padding:0 8px 8px;color:var(--sub);font-size:13px;line-height:1.5}}
 #hits a{display:inline-flex;align-items:center;min-height:44px;padding:5px 2px;font-weight:700}#editor .link{white-space:normal}
+
+@media(max-width:900px),(pointer:coarse){
+ main a[href],dialog a[href],footer a[href]{display:inline-flex;align-items:center;min-height:44px;min-width:44px;max-width:100%;overflow-wrap:anywhere}
+}
+
