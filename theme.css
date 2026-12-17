@@ -56,3 +56,10 @@
 @media(max-width:385px){#screen table:not(#trace table) td,#screen table:not(#trace table) th{padding-inline:4px}}
 @media(max-width:900px),(pointer:coarse){#root header select,#root select,#root button,#root nav a,#root .smOnly{min-height:44px}}
 @media(max-width:540px){#screen .gallery{grid-template-columns:minmax(0,1fr)} #screen .gallery button{width:100%;max-width:100%}}
+
+.group-actions td:first-child{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.group-actions .pill{white-space:normal}
+@media(max-width:700px){.group-actions table{table-layout:fixed}.group-actions td,.group-actions th{padding-inline:3px;white-space:normal;overflow-wrap:anywhere}.group-actions th:nth-child(1){width:29%}.group-actions th:nth-child(2){width:17%}.group-actions th:last-child{width:22%}
+#editor .art-proof{display:flex;align-items:center;justify-content:space-between;gap:8px}#editor #preview{width:58%;max-width:195px}#editor .art-proof button{flex:1;padding:8px 3px}
+#editor .stack{gap:8px}#editor .stack .row{gap:5px}}
+

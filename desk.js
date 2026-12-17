@@ -1,5 +1,5 @@
 'use strict'
-const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),unique=x=>Array.from(new Set(x)),val=id=>$(id)?.value?.trim()??'',ico=name=>`<i data-lucide="${name}"></i>`,btn=(cmd,label,cls='ghost',icon='')=>`<button type="button" class="${cls}" data-act="${esc(cmd)}">${icon?ico(icon):''}${esc(label)}</button>`,link=(i,l,cls='btn ghost')=>`<a class="${cls}" href="#${i}">${esc(l)} ${ico('arrow-up-right')}</a>`,options=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join(''),select=(id,l,a,v)=>`<label>${l}<select id="${id}">${options(a,v)}</select></label>`,field=(id,l,v='',type='text',extra='')=>`<label>${l}<input id="${id}" value="${esc(v)}" type="${type}" ${extra}></label>`,area=(id,l,v='',n=4)=>`<label>${l}<textarea id="${id}" rows="${n}" maxlength="4000">${esc(v)}</textarea></label>`
+const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),unique=x=>Array.from(new Set(x)),val=id=>$(id)?.value?.trim()??'',ico=name=>`<i data-lucide="${name}"></i>`,btn=(cmd,label,cls='ghost',icon='')=>`<button type="button" class="${cls}" data-act="${esc(cmd)}">${icon?ico(icon):''}${esc(label)}</button>`,link=(i,l,cls='btn ghost')=>`<a class="${cls}" href="#${i}">${esc(l)} ${ico('arrow-up-right')}</a>`,options=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join(''),select=(id,l,a,v)=>`<label>${l}<select id="${id}">${options(a,v)}</select></label>`,field=(id,l,v='',type='text',extra='')=>`<label>${l}<input id="${id}" value="${esc(v)}" type="${type}" ${extra}></label>`,area=(id,l,v='',n=4)=>`<label>${l}<textarea id="${id}" rows="${n}" maxlength="${id==='draft'||id.startsWith('agent')?60000:4000}">${esc(v)}</textarea></label>`
 const tabs=['工作總覽','課後回饋','班級週報','學生資料庫','教材設計','紀錄審核','程式實驗室','教案共備'],icons=['layout-dashboard','messages-square','chart-column','library-big','palette','workflow','square-terminal','network']
 const local=!!document.body.dataset.session,storeKey='kystr-v3',demo=()=>({rows:structuredClone(SEED),log:[],plans:{},arts:{},limit:70,picks:[]})
 let platforms={},S=demo(),rev=0,hooks=[],cur='S02-2',mode='table',fil='全部',query='',art=0,ratio=1.25,role='家長',notes=[],examples={},clockTimer,notifyTimer,busy=false,planM=[10,35,50,15,10],page=0,lab=0,playing=false,dirty=false
@@ -30,7 +30,7 @@ function warn(r,d=r.draft){
  if(r.score!==null&&/(?:尚未|還沒|未曾|未|沒有|沒)(?:按時)?(?:繳交|交作業|交件|上傳|提交|交出|補交)|(?:作業|作品)(?:仍|還是|仍然|這次)?(?:缺交|待補交|未交|沒交)|本次缺交/.test(d))a.push('已有成績，請核對缺交描述與評量紀錄')
  if(/(?:分數|成績|得分|拿到|考了|得了|考到|總分|獲得)[為是約有:\s]*[零〇一二三四五六七八九十百兩]+(?:點[零〇一二三四五六七八九]+)?(?=[，。！？,!?；;\n]|$)/.test(d))a.push('請將文字成績改為阿拉伯數字以核對評量。')
  if(r.score===null&&/(?:作業|作品|練習|測驗|這次|本次|評量|拿到|得了|獲得|成績|分數|得分|考了|考試|記為|計為|算作)[的得成績分數評為是記計算有了共得:\s]*[零〇一二三四五六七八九十百兩]+分(?!鐘|內|後|前|組|之|配|類|析|半)/.test(d))a.push('缺交不能推定分數，請核對文字成績')
- if(r.score===null&&/\d+\s*分(?!鐘|內|後|前|半|以內|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|(?:交|繳)(?:清|完|妥|好了|出去了)|交了作業|繳了作業|(?:繳交|提交|上傳|補交|補繳|交作業|交件|交|繳)(?:已)?(?:完成|完畢|成功|完了|好了|妥了|清了|出來了|了(?!嗎))|(?:作業|作品)(?:都|也|已經|有)?(?:交上來|繳上來|交出|交回|上傳了)|(?:作業|作品)(?:已經?)?收到|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
+ if(r.score===null&&/\d+\s*分(?!鐘|內|後|前|半|以內|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|(?:沒有|並未|不是|並非|未曾|無)缺交|(?:交|繳)(?:清|完|妥|好了|出去了)|交了作業|繳了作業|(?:繳交|提交|上傳|補交|補繳|交作業|交件|交|繳)(?:已)?(?:完成|完畢|成功|完了|好了|妥了|清了|出來了|了(?!嗎))|(?:作業|作品)(?:都|也|已經|有)?(?:交上來|繳上來|交出|交回|上傳了)|(?:作業|作品)(?:已經?)?收到|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
  let nums=s=>s.normalize('NFKC').match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d.split(/([。！？\n])/).map(s=>/建議|下次|挑戰|請|可以|試著|在家|不妨/.test(s)?practiceText(s).replace(/\d+(?:\.\d+)?\s*(?:分鐘|分內|分後|分半|分以內|小時|秒鐘|秒|次|組|題|天|週)/g,'').replace(/[\[［][\s\d,，+−.–-]*[\]］]/g,'').replace(/(?:輸入|測試|試試|嘗試|代入|換成|改成|例子|範例)\s*[:：]?\s*[−-]?\d+(?:\.\d+)?/g,''):s).join(' ')).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
  let scores=Array.from(d.normalize('NFKC').matchAll(/(-?\d+(?:\.\d+)?)\s*分(?!鐘|內|後|前|半|以內|組|配|類|為|之|別|頁|析|割|解|工|段)/g),m=>Number(m[1]))
  for(let m of d.normalize('NFKC').matchAll(/(?:成績|分數|得分|拿到|考到|考了|獲得|評量結果|測驗結果)[\s:為是約有共計達到得了]*(-?\d+(?:\.\d+)?)(?![\d.]|\s*(?:分鐘|組|題|次|個|小時|秒|項|筆))/g))scores.push(Number(m[1]))
@@ -190,7 +190,7 @@ function office(){
  return `${metrics(a,trial)}${trial?'<div class="alert">試算中 · 上方指標將本回合全部缺交視為零分，下方保留兩種算法對照。分組、匯出與模型分析保留原始成績。</div>':''}<section class="stack"><div class="split"><h2>${esc(r.unit)} R${roundOf(r)} · 教研會議</h2><div class="row">${['Excel','Word','PowerPoint'].map(x=>btn('office:'+x,x,'ghost compact','download')).join('')}</div></div>
  <div class="pair"><div class="board"><small>按原始實繳人數</small><h2>${stats(unit()).n?`${a.sum} ÷ ${stats(unit()).n} ＝ ${stats(unit()).avg}`:'尚無實繳，無法計算平均'}</h2></div><div class="board"><small>缺交視為零分</small><h2>${a.sum} ÷ ${unit().length} ＝ ${a.all}</h2></div></div>
  <div class="row">${m?btn('zero',trial?'還原缺交':'把缺交改成 0 分','')+'<span>'+esc(unit().filter(x=>x.score===null).map(person).join('、'))+' · 僅試算，正式改分請按下方改分</span>':''}${aiBtn('教研')}</div><p>${esc(brief())}</p>${retestSummary()}</section>
- <div class="two"><section><h2>分組與處置</h2>${table(['暱稱','成績','處置',''],unit().map(x=>[esc(person(x)),x.score??'—',pill(x),btn('edit:'+x.id,'改分','link')]))}</section><section><h2>單元趨勢 · R${roundOf(row())}</h2>${bars()}</section></div>
+ <div class="two"><section class="group-actions"><h2>分組與處置</h2>${table(['暱稱','成績','處置',''],unit().map(x=>[esc(person(x)),x.score??'—',pill(x),btn('edit:'+x.id,'改分','link')]))}</section><section><h2>單元趨勢 · R${roundOf(row())}</h2>${bars()}</section></div>
  <section><h2>Gemini 實測 · 為什麼要驗算？</h2><p>固定案例　65、缺交、70、45、55、85。Gemini 首次回答有效平均 65，缺交計零為 54.2，還把 65 分放進達標組。</p>${btn('math','逐筆驗算')}<div id="math"></div></section>`}
 function officeTask(x){return x.done?'已結案 · 保留原始評量':!latest(x)?'已重測 · 請查最新回合':assignment(x)}
 async function officeFile(t){
@@ -226,7 +226,7 @@ function galleryArt(i){return temp('art'+i)||artSet()[i]}
 function design(){
  let [name,title,body,line,image]=visuals[art],e=temp('art'+art)||artSet()[art]||{title,body,line,image}
  diagramSteps=e.steps||null;ratio=e.ratio||1.25;return `<section><div class="split"><h2>六款教學設計 · 點選版型</h2><a href="teaching.pdf" target="_blank" rel="noopener">查看匯入 Canva 的六頁原稿 ↗</a>${aiBtn('設計')}</div><div class="three gallery">${visuals.map(([n],i)=>`<button class="${art===i?'active':''}" aria-pressed="${art===i}" aria-label="0${i+1}　${esc(n)}" data-act="art:${i}">${frame(i,galleryArt(i),galleryArt(i)?.ratio||1.25)}<strong>0${i+1}　${n} · ${galleryArt(i)?.ratio===1?'1:1':galleryArt(i)?.ratio===.5625?'16:9':'4:5'}</strong><small class="draftMark" ${temp('art'+i)?'':'hidden'}>分頁暫稿</small><small class="artCaption">${esc(galleryArt(i)?.title||visuals[i][1])}<br>${esc(galleryArt(i)?.body||visuals[i][2])}<br><b>${esc(galleryArt(i)?.line||visuals[i][3])}</b></small></button>`).join('')}</div></section>
- <section id="editor" class="pair"><div style="min-width:0"><div id="preview">${frame(art,e,ratio)}</div>${btn('zoomArt','原尺寸校對','ghost compact','zoom-in')}</div><div class="stack"><h2>${name}</h2><small>編輯時分版型暫存在分頁，按「儲存設計」保留定稿。</small><div class="row">${btn('diagram','製作三步圖解','ghost','git-branch')+btn('adopt','帶入本堂挑戰')+btn('adoptPlan','帶入共備內容')+btn('illustrate','換回插圖','link')}</div>${field('title','主標 · 12 字內',e.title,'text','maxlength="60"')+area('body','說明 · 32 字內',e.body,3)+field('line','行動文字 · 19 字內',e.line,'text','maxlength="60"')+select('image','AI 插圖',['電腦','除錯','迴圈'],['電腦','除錯','迴圈'][e.image])+select('size','比例',['直式 4:5','方形 1:1','橫式 16:9'],ratio===1.25?'直式 4:5':ratio===1?'方形 1:1':'橫式 16:9')}<div id="artCount" role="status"></div><div class="row">${btn('png','輸出 PNG','','download')+btn('saveart','儲存設計')+btn('restoreArt','回到已存稿','link')+btn('factoryArt','載入原始版型','link')+btn('undoArt','取回前一版','link','undo-2')}</div></div></section>`}
+ <section id="editor" class="pair"><div class="art-proof" style="min-width:0"><div id="preview">${frame(art,e,ratio)}</div>${btn('zoomArt','原尺寸校對','ghost compact','zoom-in')}</div><div class="stack"><h2>${name}</h2><small>編輯時分版型暫存在分頁，按「儲存設計」保留定稿。</small><div class="row">${btn('diagram','製作三步圖解','ghost','git-branch')+btn('adopt','帶入本堂挑戰')+btn('adoptPlan','帶入共備內容')+btn('illustrate','換回插圖','link')}</div>${field('title','主標 · 12 字內',e.title,'text','maxlength="60"')+area('body','說明 · 32 字內',e.body,3)+field('line','行動文字 · 19 字內',e.line,'text','maxlength="60"')+select('image','AI 插圖',['電腦','除錯','迴圈'],['電腦','除錯','迴圈'][e.image])+select('size','比例',['直式 4:5','方形 1:1','橫式 16:9'],ratio===1.25?'直式 4:5':ratio===1?'方形 1:1':'橫式 16:9')}<div id="artCount" role="status"></div><div class="row">${btn('png','輸出 PNG','','download')+btn('saveart','儲存設計')+btn('restoreArt','回到已存稿','link')+btn('factoryArt','載入原始版型','link')+btn('undoArt','取回前一版','link','undo-2')}</div></div></section>`}
 function scale(){document.querySelectorAll('.artframe article').forEach(a=>{
  for(let el of a.querySelectorAll('[data-fit]')){
   let n=parseInt(el.style.fontSize)
@@ -283,10 +283,18 @@ function schedule(){
  $('schedule').innerHTML=ok?`<div class="rule">${phases.map((x,i)=>time(t)+'–'+time(t+=planM[i])+' '+phaseName(x)).join('　')}</div>`:`<div class="alert">${planM.map((v,i)=>v>0&&Number.isInteger(v)?'':phases[i]+' 應為正整數。').join('')}${total===120?'':'目前 '+total+' 分，請調到 120 分鐘。'}</div>`;return ok}
 function planText(){return (unit().length===1?'僅一位學生。個別實作與教師核對，不安排分組與同儕互評。':'')+brief()+'\n全程 120 分鐘。零分是有效成績，缺交另列。\n'+timing()+'\n'+unique(unit().map(x=>x.tests).filter(Boolean)).join('\n')+(refs()?'\n\n## 引用講義\n'+refs():'')}
 async function putPlan(parts,ok=false){if(!ok&&unit().length===1)parts=parts.map(s=>s.replaceAll('基礎組','先自行').replaceAll('進階組','完成後再').replaceAll('實作組','個別實作'));if(!schedule())throw Error('請先修正時程');if(ok){validateTimes(parts);if(unit().length===1&&/基礎組|進階組|實作組|交換作品|兩人一組|互相評分|同學互評|兩人互評/.test(parts[2]))throw Error('個別教學請改為教師核對或自行檢查。')}if(ok&&/分數\s*>\s*0(?!\d)/.test(parts[2].normalize('NFKC')))throw Error('請檢查統整稿的總時數及零分是否漏算');if(!schedule()||parts.some(x=>!x||x.length<12))throw Error('請完成三階段並核對時數');let prev=(!ok&&temp('plan'))||S.plans[planKey()];if(prev)temp('previous',prev);S.plans[planKey()]={parts,times:planM,ok,key:sign(),snapshot:ok?lessonBody(parts):null,criteria:ok?rubric():null,language:lessonLanguage()};let msg=ok?'已核定共備教案':'已建立教案草稿';await save(msg,false);temp('plan',null);modal.close();render();toast(msg)}
+function classPractice(){
+ let cohort=unit().filter(x=>lessonLanguage(x)===lessonLanguage())
+ return ['待補交','需補練','進行中','已完成'].map(label=>{
+ let members=cohort.filter(x=>statusOf(x)===label)
+ if(!members.length)return ''
+ return label+'（'+members.length+' 人）：'+unique(members.map(x=>punctuate(assignment(x)))).sort().join(' ')
+ }).filter(Boolean).join('\n')
+}
 function plan(){
- let x=row(),special=topic(x.unit);if(special)return putPlan([workshop()+special[0]+' 先做「'+x.next+'」。',special[1]+(stats(unit()).miss?' 缺交者先確認先前作品。':''),special[2].replace('基礎組',unit().every(z=>statusOf(z)==='已完成')?'全員先':'基礎組').replace('進階組',unit().every(z=>statusOf(z)==='已完成')?'接著全員':'進階組').replace('進階組',unit().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')])
+ let cohort=unit().filter(z=>lessonLanguage(z)===lessonLanguage()).sort((a,b)=>a.student.localeCompare(b.student)),x=cohort[0],special=topic(x.unit);if(special)return putPlan([workshop()+special[0]+'\n'+classPractice(),special[1]+(stats(unit()).miss?' 缺交者先確認先前作品。':''),special[2].replace('基礎組',unit().every(z=>statusOf(z)==='已完成')?'全員先':'基礎組').replace('進階組',unit().every(z=>statusOf(z)==='已完成')?'接著全員':'進階組').replace('進階組',unit().some(z=>statusOf(z)==='已完成')?'進階組':'補完並達標後再')])
  let arr=arrayUnit()
- return putPlan([workshop()+`以「${x.next}」開始。${arr?'輸入 [-7,-3,-10]，預測最大值，再逐步記錄。':'先讓學生示範原作，再換一組輸入重試。'}`,`${stats(unit()).miss?'待補交 '+stats(unit()).miss+' 人需先確認原作。':''}${arr?'初始為零會錯過所有負值。用 [-8] 測一次。':unit().length===1?'只看成品無法確認理解，請學生向老師逐步演示並解釋。':'只看成品無法確認理解，交換作品並要求說明每一步。'}`,`實作組：${punctuate(assignment(x))}${unit().some(z=>statusOf(z)==='已完成')?'進階組自訂反例。':''}${unit().length>1?'兩人互評。':'先自評，再由老師追問。'}\n出口題：${arr?'[-7,-3,-10] 最大值？答案 −3，從第一項開始比較。':'針對「'+x.next+'」交付兩份測試紀錄。甲只附成品，乙列輸入、預測、實測和差異。哪一份可以複驗？答案為乙。請在自己的作品更改一個輸入，補上同樣四欄。'}`])}
+ return putPlan([workshop()+`以「${x.next}」開始。${arr?'輸入 [-7,-3,-10]，預測最大值，再逐步記錄。':'先讓學生示範原作，再換一組輸入重試。'}`,`${stats(unit()).miss?'待補交 '+stats(unit()).miss+' 人需先確認原作。':''}${arr?'初始為零會錯過所有負值。用 [-8] 測一次。':unit().length===1?'只看成品無法確認理解，請學生向老師逐步演示並解釋。':'只看成品無法確認理解，交換作品並要求說明每一步。'}`,`分層任務\n${classPractice()}\n${unit().some(z=>statusOf(z)==='已完成')?'進階組自訂反例。':''}${unit().length>1?'兩人互評。':'先自評，再由老師追問。'}\n出口題：${arr?'[-7,-3,-10] 最大值？答案 −3，從第一項開始比較。':'針對「'+x.next+'」交付兩份測試紀錄。甲只附成品，乙列輸入、預測、實測和差異。哪一份可以複驗？答案為乙。請在自己的作品更改一個輸入，補上同樣四欄。'}`])}
 let task,answer
 function archive(t){
  let keys=examples[t]&&!agents.includes(t)?[t]:agents
@@ -581,8 +589,8 @@ function assignment(r){
  let s=r.next
  if(r.score===null)return '展示原作與卡住的位置，再'+s
  if(arrayUnit(r)&&s==='用全負數陣列測試初始值'){
-  if(r.proof.includes('驗證最大值'))return '加入空串列，說明為什麼不能直接讀第一項'
-  if(r.complete)return '比較全負數與含零的兩組串列，記錄最大值'
+  if(r.score>=S.limit&&!/未|無法|沒有|不會|錯|失敗|仍需|尚需|不能/.test(r.proof)&&r.proof.includes('驗證最大值'))return '加入空串列，說明為什麼不能直接讀第一項'
+  if(r.complete&&r.score>=S.limit)return '比較全負數與含零的兩組串列，記錄最大值'
   if(r.score<50)return '從單一負數開始，圈出錯誤的零初始值'
   if(r.score<60)return '用兩個負數畫出比較前後的變數表'
  }
@@ -626,6 +634,10 @@ window.addEventListener('storage',e=>{if(!local&&e.key===storeKey)toast('其他�
 function validateTimes(parts){
  const totals=stats(unit()),expected={缺交:totals.miss,待補交:totals.miss,需補練:totals.low,實繳:totals.n,成績達標但未完成:unit().filter(x=>statusOf(x)==='進行中').length,完成且達標:unit().filter(x=>statusOf(x)==='已完成').length}
  for(let text of parts){
+  for(let [,items,answer] of text.normalize('NFKC').replaceAll('−','-').matchAll(/\[([+\-\d.,\s]+)\]\s*(?:的)?最大值[是為?:\s]*(?:答案|答)?[是為等於:\s]*([+-]?\d+(?:\.\d+)?)/g)){
+   let a=items.split(',').map(Number)
+   if(a.every(Number.isFinite)&&Number(answer)!==Math.max(...a))throw Error('請重新驗算最大值，這組輸入應得到 '+Math.max(...a)+'。')
+  }
   for(let [,n] of text.normalize('NFKC').matchAll(/(?:總分|分數總和|成績總和|得分合計|成績加總|分數加總)[共為是有計:約\s]*(\d+(?:\.\d+)?)/g))if(+n!==totals.sum)throw Error('總分與實繳統計不符，請核對 '+totals.sum+'。')
   for(let [,n] of text.normalize('NFKC').matchAll(/(?:全班|班級|本班|本單元|總人數|本次|本堂|這次|課堂|班上)[共有計合為是:約\s]*(\d+)\s*(?:人|位|名)/g))if(+n!==unit().length)throw Error('人數與本回合不符，目前共 '+unit().length+' 人。')
   for(let [,n] of text.normalize('NFKC').matchAll(/(?:平均(?:成績|分數|分)?|均分)[為是有:約\s]*(\d+(?:\.\d+)?)(?![\d.]|\s*(?:分鐘|秒|題|次))/g))if(!totals.n||+n!==Number(totals.avg))throw Error('平均與實繳統計不符，請核對 '+totals.avg+'。')
