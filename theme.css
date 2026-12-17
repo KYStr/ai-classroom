@@ -54,3 +54,4 @@
 @container (max-width:360px){#trace td,#trace th{padding-inline:2px;font-size:13px}}
 
 @media(max-width:385px){#screen table:not(#trace table) td,#screen table:not(#trace table) th{padding-inline:4px}}
+@media(max-width:900px),(pointer:coarse){#root header select,#root select,#root button,#root nav a,#root .smOnly{min-height:44px}}
