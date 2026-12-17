@@ -72,3 +72,9 @@
 @media(max-width:700px){#screen .three.gallery{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;max-width:100%;padding-bottom:6px}#screen .gallery button{flex:0 0 84%;scroll-snap-align:start}#screen .gallery .artCaption{display:none}#editor .art-proof{grid-template-columns:minmax(0,1fr);gap:4px}#editor #preview{max-width:min(100%,33vh)}}
 @media(max-width:700px){aside [data-act="menu"]{display:none!important}}
 .pageend .row a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:700px){
+#screen section.stack:has(#arr){display:flex;flex-direction:column;gap:12px}
+#screen section.stack:has(#arr)>:is(.rule,h2,label:has(#arr)){order:-1}
+#screen section.stack:has(#arr)>h2{font-size:19px;line-height:1.4;margin:0}
+#screen section.stack:has(#arr)>.row:first-of-type{order:1}
+}
