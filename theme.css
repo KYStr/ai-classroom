@@ -31,3 +31,4 @@
 @media(max-width:700px){header .row:last-child{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto}header #class{min-width:0;max-width:100%;width:100%;padding-right:16px}.head select{padding-right:15px}}
 @media(max-width:700px){.line button,.line .compact,.line .link{min-height:44px;min-width:44px}}input[readonly]{background:#eef3ee;color:#45635c}section:focus-visible{outline:3px solid #146859;outline-offset:2px}
 @media(max-width:700px){#workspace button,#workspace a.btn,dialog button,.jumpbar button{min-height:44px;min-width:44px}#workspace .author button{min-height:44px}#workspace .row button{max-width:100%}}
+#toast{pointer-events:none}#toast:not(:empty){bottom:12px;max-width:min(90vw,480px);font-size:14px}main{padding-bottom:90px}
