@@ -32,6 +32,8 @@ function warn(r,d=r.draft,who=d===r.draft?r.audience:role){
  let a=[];if(!r.complete&&!r.stop)a.push('未完成需要填寫停留章節');if(!r.proof||!r.next)a.push('缺少驗收證據或下一步');if(mapped(r).includes('超出'))a.push('請修正總節次');if(r.mode==='實體'&&!r.brain)a.push('實體課缺少動腦紀錄')
  if(!d?.trim())a.push('尚未建立回饋');else{
  let original=d;d=currentClaims(d)
+ if(/[零壹貳參肆伍陸柒捌玖拾佰兩]+(?:點[零壹貳參肆伍陸柒捌玖]+)?分(?!鐘|內|後|成|為|組)/.test(d))a.push('請將大寫成績改為可核對的數字')
+ if(r.score===null&&/(?:已經?|全部|都|早就)(?:補齊|交齊|繳清|補完作業|補上作業)|(?:作業|作品|練習)(?:我|我們|老師|助教|導師|這邊)?(?:收到|收齊|收下|收訖|收妥)(?:了|啦|囉|[。！]|$)/.test(d))a.push('收件說明與缺交狀態不符')
  if(/(?:拿到|拿了|得到|取得|獲得|評為|成績|等第|評級|本次|這次|得了|考了)\s*(?:為|是|達到|[:：])?\s*(?:[A-F][+-]?(?![a-z0-9])|[甲乙丙丁優特]等|優良|優秀|優等|特優)/i.test(d))a.push('無等第換算依據，請改用原始成績')
  if(r.score===null&&/(?:百分之[零〇一二三四五六七八九十百兩\d]+|(?:作業|作品|練習)(?:我|我們|老師|助教|這邊)?(?:早|都|已經?|確實|有|也)+(?:收到了?|收齊|收下|收訖)|(?:作業|作品|練習)(?:已經?|早就)?送到(?:老師|助教))/.test(d))a.push('缺交紀錄沒有百分比或收件依據')
  if(r.mode==='線上'&&d.includes('動腦時間'))a.push('線上課不可包含動腦時間')
@@ -143,7 +145,7 @@ function editor(x,kind){
  let u=val('unit'),msg=$('unitChange'),next=$('next')
  msg.hidden=u===r.unit||!u
  if(initial==='用全負數陣列測試初始值'&&next.value===auto){
- auto=msg.hidden||/陣列|最大值/.test(u)?initial:/字典|映射/.test(u)?'查詢不存在的鍵，並保留值為零的項目':/河內塔|漢諾塔/.test(u)?'用三片圓盤畫出呼叫樹，逐步驗證移動規則':/迴圈/.test(u)?'記錄每輪變化，檢查終點是否包含在內':/函式/.test(u)?'用兩組輸入驗證函式的回傳值':'以「'+u+'」設計一個例子，先預測再驗證'
+ auto=msg.hidden||/^(陣列|最大值)$/.test(u)?initial:aggregateKind(u)?'以不同輸入驗證'+aggregateKind(u):/字典|映射/.test(u)?'查詢不存在的鍵，並保留值為零的項目':/河內塔|漢諾塔/.test(u)?'用三片圓盤畫出呼叫樹，逐步驗證移動規則':/迴圈/.test(u)?'記錄每輪變化，檢查終點是否包含在內':/函式/.test(u)?'用兩組輸入驗證函式的回傳值':'以「'+u+'」設計一個例子，先預測再驗證'
  next.value=auto}
  msg.textContent='單元已更動。'+(next.value===initial?'仍保留原挑戰。':'請確認下次挑戰。')+'請核對驗收證據、停留章節與挑戰是否符合新單元。'
  }
@@ -429,8 +431,8 @@ async function action(k,id){
  case 'zero':trial=!trial;render();break
  case 'math':$('math').innerHTML='<p>65 + 70 + 45 + 55 + 85 ＝ 320。補充總分、要求寫出分母後，Gemini 修正為 320 ÷ 5 ＝ 64，320 ÷ 6 ≈ 53.3。低於 70 分的是 45、55、65，缺交獨立處理。</p>';break
  case 'diagram':diagram();break
- case 'buildSteps':{let a=[0,1,2].map(i=>val('stage'+i));if(a.some(x=>!x||graphemes(x).length>11))throw Error('每步請填 1 至 11 字');temp('lastart'+art,artEdit());diagramSteps=a;$('caption').value='步驟圖解';temp('steps'+art,a);modal.close();$('title').value=graphemes(r.unit).slice(0,8).join('')+'三步解題';$('body').value='先遮住結果，寫下預測再動手驗證。';$('line').value='出口題　解釋每一步';preview();break}
- case 'illustrate':if(diagramSteps){temp('lastart'+art,artEdit());temp('steps'+art,diagramSteps);diagramSteps=null;if(val('caption')==='步驟圖解')$('caption').value='教學素材';if(val('title')===graphemes(r.unit).slice(0,8).join('')+'三步解題')$('title').value=graphemes(r.unit).slice(0,8).join('')+'課堂挑戰';if(val('body')==='先遮住結果，寫下預測再動手驗證。')$('body').value='選一個例子，先寫下預測，再動手驗證。';if(val('line')==='出口題　解釋每一步')$('line').value='出口題　說明預測與結果的差異';preview();toast('已換回插圖，請核對自訂文字是否仍符合畫面。')}break
+ case 'buildSteps':{let a=[0,1,2].map(i=>val('stage'+i));if(a.some(x=>!x||graphemes(x).length>11))throw Error('每步請填 1 至 11 字');temp('lastart'+art,artEdit());diagramSteps=a;$('caption').value='步驟圖解';temp('steps'+art,a);modal.close();$('title').value=graphemes(r.unit).slice(0,8).join('')+'三步解題';$('body').value=a[2]==='驗證答案'?'依照三個步驟練習，記下每次觀察。':'先遮住結果，寫下預測再動手驗證。';$('line').value='出口題　解釋每一步';preview();break}
+ case 'illustrate':if(diagramSteps){temp('lastart'+art,artEdit());temp('steps'+art,diagramSteps);diagramSteps=null;if(val('caption')==='步驟圖解')$('caption').value='教學素材';if(val('title')===graphemes(r.unit).slice(0,8).join('')+'三步解題')$('title').value=graphemes(r.unit).slice(0,8).join('')+'課堂挑戰';if(['依照三個步驟練習，記下每次觀察。','先遮住結果，寫下預測再動手驗證。'].includes(val('body')))$('body').value='選一個例子，先寫下預測，再動手驗證。';if(val('line')==='出口題　解釋每一步')$('line').value='出口題　說明預測與結果的差異';preview();toast('已換回插圖，請核對自訂文字是否仍符合畫面。')}break
  case 'art':art=+id;render();$('editor').scrollIntoView();break
  case 'adopt':case 'adoptPlan':let tmpPlan=temp('plan'),refPlan=tmpPlan||currentPlan(),notice=k==='adoptPlan'?'<p class="rule">'+(tmpPlan?'分頁暫存稿 · 尚未核定':refPlan?.ok?'已核定版本':'已儲存草稿 · 尚未核定')+'，帶入後為獨立副本。教案更新後請重新帶入。</p>':'';let t=k==='adopt'?assignment(r):refPlan?.key===sign()?refPlan.parts[2].trim():'';if(!t)throw Error('請先在教案共備建立內容');pendingArt=k;let sentences=t.split(/(?<=[。！？；!?])|\n/).map(x=>x.trim()).flatMap(x=>{if(!x)return [];if(graphemes(x).length<=32)return [x];let reduced=x.replace(/（\d+ 人）/g,'').replace(/展示原作與卡住的位置，再/g,'先展示卡點，再');if(graphemes(reduced).length<=32)return [reduced];let m=reduced.match(/^(待補交|需補練|進行中|已完成)：/),prefix=m?.[0]||'',chars=graphemes(reduced.slice(prefix.length)),result=[];let short=reduced.slice(prefix.length).replace('先拿三個模型的結果來比較誤差並且說明每一種模型的優勢與限制','比較三個模型的誤差與優缺點').replace('最後再用測試資料驗證','另用測試資料驗證');for(let phrase of short.split(/[,，；]|並且|接著|然後/)){if(phrase&&graphemes(prefix+phrase).length<=32)result.push(prefix+punctuate(phrase))}return result.filter(y=>graphemes(y).length<=32)});if(graphemes(t).length>32||k==='adoptPlan'){pop('選一句作為圖卡說明',notice+select('sentence','圖卡短句 · 長句會濃縮或分段，請核對原稿',['本堂挑戰：'+r.unit,...sentences],sentences[0])+'<details><summary>查看原稿</summary><p class="wrap">'+esc(t)+'</p></details>'+area('rewrite','或自行濃縮，限 32 字',sentences[0]||'',3)+btn('sentence','帶入短句','')+btn('rewrite','使用自訂內容'));break}useLine(t);break
  case 'sentence':case 'rewrite':if(!val(k)||graphemes(val(k)).length>32)throw Error('請濃縮到 32 字內');useLine(val(k));modal.close();break
@@ -656,7 +658,7 @@ function phaseName(x){return actionable().length<=1?({'分組實作':'獨立實�
 function latest(r){return !S.rows.some(x=>x.group===r.group&&x.student===r.student&&x.unit===r.unit&&roundOf(x)>roundOf(r))}
 function assignment(r){
  if(!r)return ''
- let s=r.next
+ let s=/^(?:找不到|不存在|無法|未能|沒有|遇到|輸入為|空陣列)/.test(r.next)?'測試「'+r.next+'」的情境並說明結果':r.next
  if(r.score===null)return (r.complete?'請上傳已完成的作品，再':'展示原作與卡住的位置，再')+s.replace(/^先/,'')
  if(arrayUnit(r)&&s==='用全負數陣列測試初始值'){
   if(r.score>=S.limit&&!/未|無法|沒有|不會|錯|失敗|仍需|尚需|不能/.test(r.proof)&&r.proof.includes('驗證最大值'))return '加入空串列，說明為什麼不能直接讀第一項'
@@ -671,7 +673,7 @@ function selfCheck(r){return ({陣列:'我能解釋為什麼初始值不能一�
 
 let pendingArt,diagramSteps
 function diagram(){
- let a=diagramSteps||temp('steps'+art)||({迴圈:['範圍 1 到 4','累計 1、3、6','終點不含 4'],函式:['輸入 4','回傳 4 × 2','結果加 1 得 9'],陣列:['輸入 −7、−3','起點設為 −7','最大值為 −3']})[row().unit]||['寫下預測','追蹤變數','驗證答案']
+ let a=diagramSteps||temp('steps'+art)||(/字典|映射|dict/i.test(row().unit)?['甲 80、乙 0','查乙，缺鍵用 −1','乙存在，得到 0']:null)||({最小值:['輸入 7、3、10','遇較小值更新','最小值是 3'],加總:['輸入 7、3、10','逐項累加','總和是 20'],平均:['輸入 0、3、9','總和除以 3','平均是 4'],迴圈:['範圍 1 到 4','累計 1、3、6','終點不含 4'],函式:['輸入 4','回傳 4 × 2','結果加 1 得 9'],陣列:['輸入 −7、−3','起點設為 −7','最大值為 −3']})[aggregateKind(row().unit)||row().unit]||['寫下預測','追蹤變數','驗證答案']
  pop('三步圖解 · 每步 11 字內',a.map((x,i)=>field('stage'+i,['輸入','操作','結果'][i],x)).join('')+btn('buildSteps','套用圖解',''))
 }
 function studentCase(){const js=val('language')==='JavaScript';pop(val('language')+' · 虛構學生作品 · 請你當評審',`<p>要求最大值能處理全負數。學生先預測單筆 −8 會得到 −8，第一次執行得到 0。以下為兩次作答。</p><div class="pair"><div>第一次<pre class="code">${js?'let best = 0;\nfor (const x of a) best = Math.max(x,best);':'best = 0\nfor x in a:\n  best = max(x,best)'}</pre></div><div>第二次<pre class="code">${js?'let best = a[0];\nfor (const x of a) best = Math.max(x,best);':'best = a[0]\nfor x in a:\n  best = max(x,best)'}</pre></div></div><p>學生能重現 [−8] 與 [−3,−9] 的結果，理由只說「照老師改」。每項 1 分。</p>${['預測輸出','追蹤兩組輸入','獨立解釋原理'].map((t,i)=>select('rate'+i,t,['尚未判定','得 1 分','得 0 分'])).join('')}${btn('judge','比對判分依據','')}<div id="decision" aria-live="polite"></div>`);for(let i=0;i<3;i++)$('rate'+i).onchange=()=>{if($('decision').textContent){if(!$('rate'+i).selectedIndex)$('decision').textContent='請完成判分後重新比對';else if([0,1,2].every(n=>$('rate'+n).selectedIndex))judge()}}}
@@ -740,7 +742,7 @@ function validateTimes(parts){
 }
 
 
-function arrayUnit(r=row()){if(scratch(r))return false;if(/排序|搜尋|搜索|sort|search|迴圈|函式|字典|集合|遞迴/i.test(r.unit)&&!/最大值|maximum/i.test(r.unit))return false;return /陣列|串列|最大值|列表|array|\blist\b|maximum/i.test(r.unit)}
+function arrayUnit(r=row()){if(scratch(r)||aggregateKind(r.unit))return false;if(/排序|搜尋|搜索|sort|search|迴圈|函式|字典|集合|遞迴/i.test(r.unit)&&!/最大值|maximum/i.test(r.unit))return false;return /最大值|找最大|最大數|maximum|\bmax\b/i.test(r.unit)||/^(?:Python|JavaScript|JS)?\s*(?:陣列|串列|列表|array|list)(?:入門|基礎|練習)?$/i.test(r.unit.trim())}
 function otherLab(){
  if(scratch()&&!row().unit.includes('迴圈'))return '<p class="rule">Scratch 課程。以下程式碼為跨語言延伸教材，不附入本課。</p>'
  if(arrayUnit())return ''
@@ -788,7 +790,16 @@ function punctuate(s){return /[。！？?!；.]$/.test(s)?s:s+'。'}
 
 
 function currentClaims(s){return s.normalize('NFKC').replace(/(?:下次|下回|下一次|未來|日後)?(?:若是|若|如果|假如|倘若)(?:仍|還|成績|作業|測驗|練習|學生)*(?:未達標|未及格|不及格|未通過|未繳交|尚未繳交|未交|缺交|達標|及格)/g,'條件').replace(/(?:下次|下一次|下回|下堂|未來|下週)(?:的)?(?:目標|希望|力拚|挑戰|爭取|期望)[為是達到提高至能拿考取:\s]*\d+(?:\.\d+)?\s*分/g,'目標').replace(/(?:若是|如果|假如|倘若|如|若|是否|有沒有|是不是|能否確認)(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交了)|(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交|繳|交出|繳完|做完)了?(?:嗎|沒|嗎呢)/g,'').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
+function aggregateKind(s){
+ if(/最小值|最小數|找最小|minimum|\bmin\b/i.test(s))return '最小值'
+ if(/陣列|串列|列表|array|list/i.test(s))return /平均|mean|average/i.test(s)?'平均':/總和|加總|求和|總計|sum/i.test(s)?'加總':''
+ return ''
+}
 function topic(s){
+ let op=aggregateKind(s)
+ if(op==='最小值')return ['輸入 [7,3,10]，先確認非空，再把最小值設為第一項，遇到較小的數才更新。','把初始值設為零，面對全正數會錯誤保留零。空陣列須先另行處理。','基礎組記錄 7、3、3，進階組加入重複值。出口題：[-7,-3,-10] 的最小值為何？答案是 −10，第一次更新發生在最後一項。']
+ if(op==='加總')return ['輸入 [7,3,10]，總和從零開始，每讀一項就加上該值。','若用第一項初始化又從頭開始加，第一項會重複。空陣列的和為零。','基礎組追蹤 7、10、20，進階組測空陣列。出口題：[-7,-3,-10] 的總和是多少？答案是 −20。']
+ if(op==='平均')return ['輸入 [0,3,9]，總和除以項目數。','零也要納入分母，空陣列不可除以零。','基礎組追蹤總和，進階組討論空陣列。出口題：[0,3,9] 的平均是多少？答案是 4，總和 12 除以 3。']
  if(/河內塔|漢諾塔|hanoi/i.test(s))return ['三根柱 A、B、C，從 A 移到 C。一次只移頂端一片，大盤不可壓小盤。先畫兩片的移動順序：A 到 B、A 到 C、B 到 C。','把上方 n−1 片借 C 移到 B，再把最大盤從 A 移到 C，最後借 A 把 B 上的 n−1 片移到 C。零片時直接返回。','基礎組用紙片驗證兩片需 3 步，進階組畫出三片的呼叫樹。出口題：三片最少要幾步？答案是 7 步，上層先移 3 步，最大盤移 1 步，上層再移 3 步。']
  if(/交叉驗證|機器學習|cross.validation/i.test(s))return ['先保留獨立測試集。其餘資料以相同的五折切分比較候選模型，每折只用訓練部分擬合前處理。','調參時查看測試誤差會造成資料洩漏。以各折驗證誤差的平均與波動比較模型，選定後再用測試集評估。','基礎組畫出訓練與驗證索引，進階組比較模型穩定性。出口題：100 筆訓練資料做五折交叉驗證，一折各用多少？答案是訓練 80 筆、驗證 20 筆，獨立測試集不參與選模。']
  if(/影像|像素|圖片處理|圖像處理|image processing/i.test(s))return ['用 2 × 2 灰階影像示範像素位置，先標出每一列。','上下翻轉改變列序，不改變同列的左右順序。可用四個不同亮度檢查。','基礎組畫出翻轉結果，進階組檢查翻轉兩次是否還原。出口題：[[10,20],[30,40]] 上下翻轉後像素如何排列？答案是 [[30,40],[10,20]]。']
