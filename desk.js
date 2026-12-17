@@ -11,6 +11,16 @@ function mapped(r){let a={初階:['Scratch 實戰','Scratch 菁英'],中階:['Py
 function source(r){return `單元：${r.unit}，節次 L${r.lesson}，教材：${mapped(r)}，進度：${r.complete?'已完成':'未完成，停在'+r.stop}。${r.score===null?'缺交，分數未知。':r.score+' 分。'}驗收：${r.proof} ${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''} 下一步：${r.next}。${r.tests}`}
 function brief(){let a=stats(unit());return `${row().unit}單元共 ${unit().length} 人。有效成績 ${a.n} 筆，總分 ${a.sum}，${a.n?'平均 '+a.avg:'尚無實繳，無法計算平均'}。缺交 ${a.miss} 人，低於 ${S.limit} 分 ${a.low} 人。${a.miss?'請先核對缺交原因。':''}${a.low?'補練任務：'+unique(unit().filter(x=>x.score!==null&&x.score<S.limit).map(x=>assignment(x))).slice(0,3).join('、')+'。':unit().some(x=>!x.complete)?'先補完作品，完成且達標後再進階。':'請安排進階挑戰。'}`}
 function feedback(r){if(role==='學生')return `這堂「${r.unit}」${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。你目前的紀錄是「${r.proof}」${r.score===null?'請先補交作品，再一起核對結果。':'練習得分 '+r.score+' 分。'}\n下次挑戰：${punctuate(assignment(r))}\n自我檢核：${selfCheck(r)}${r.tests?'\n教師示範：'+r.tests:''}`;return `${role==='家長'?'家長您好，這堂':'這堂'}「${r.unit}」課程${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。${punctuate(r.proof)}${r.score===null?'這次作業尚未繳交，待收到作品後再評估。':'本次練習為 '+r.score+' 分。'}${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''}\n${role==='家長'?'在家可以請孩子試試看':'下次請你試試看'}：${punctuate(assignment(r))}${r.tests?'\n備課參考（教師示範，未評定學生）：'+r.tests:''}`}
+function practiceText(s){
+ // Only remove counts in requested exercises. Keep marks and past observations for validation.
+ const action=/(?:分成|分為|切成|拆成|分作|準備|練習|撰寫|寫出|設計|試做|新增|建立|舉出|製作|列出|完成|測試|產生|再做|做|試|用|交出|繳交|提交)\s*\d+\s*(?:份|段|部分|個|筆|行|種|頁|張|組|道|條|項|輪|例|塊|套|次|題)/g
+ const cues=/請|下次|建議|試著|不妨|可以|挑戰|在家/g
+ const facts=/本次|這次|已經|昨天|今天|剛才|已|收到|共交|交了|繳了|取得|拿到|得分|考了|成績|分數|完成了|[;；]/g
+ return s.replace(action,(m,i)=>{
+  const before=s.slice(0,i)
+  return [...before.matchAll(cues)].at(-1)?.index > ([...before.matchAll(facts)].at(-1)?.index??-1)?m.replace(/\d+/,''):m
+ })
+}
 function warn(r,d=r.draft){
  let a=[];if(!r.complete&&!r.stop)a.push('未完成需要填寫停留章節');if(!r.proof||!r.next)a.push('缺少驗收證據或下一步');if(mapped(r).includes('超出'))a.push('請修正總節次');if(r.mode==='實體'&&!r.brain)a.push('實體課缺少動腦紀錄')
  if(!d?.trim())a.push('尚未建立回饋');else{
@@ -18,7 +28,7 @@ function warn(r,d=r.draft){
  if(r.mode==='線上'&&d.includes('動腦時間'))a.push('線上課不可包含動腦時間')
  if(!r.complete&&(!original.replaceAll(" ","").includes(r.stop.replaceAll(" ",""))||/(?:全部|全數|整堂課|課程|本課|本堂課|本單元)(?:已經?|都)?完成|已(?:經)?完成(?:了)?(?:本堂|整堂|所有|全部|整個|課程|本課|本單元|整份|[。！!，,]|$)/.test(d)))a.push('未完成章節與文字不符')
  if(r.score===null&&/\d+\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)|已(?:經)?(?:繳|交|提交|上傳|補交|補繳)|交齊|繳齊|交了作業|繳了作業|(?:繳交|提交|上傳|補交|補繳|交作業|交件|交|繳)(?:已)?(?:完成|完畢|成功|完了|好了|妥了|清了|出來了|了(?!嗎))|(?:作業|作品)(?:都|也|已經|有)?(?:交上來|繳上來|交出|交回|上傳了)|(?:作業|作品)(?:已經?)?收到|收到(?:了)?(?:作業|作品)了/.test(d))a.push('缺交不能推定分數或繳交狀態')
- let nums=s=>s.match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d.split(/([。！？\n])/).map(s=>/建議|下次|挑戰|請|可以|試著|在家|不妨/.test(s)?s.replace(/\d+(?:\.\d+)?\s*(?:分鐘|小時|秒鐘|秒|次|組|題|天|週)/g,'').replace(/[\[［][\s\d,，+−.–-]*[\]］]/g,'').replace(/(?:輸入|測試|試試|嘗試|代入|換成|改成|例子|範例)\s*[:：]?\s*[−-]?\d+(?:\.\d+)?/g,''):s).join(' ')).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
+ let nums=s=>s.match(/\d+(?:\.\d+)?/g)||[],unknown=unique(nums(d.split(/([。！？\n])/).map(s=>/建議|下次|挑戰|請|可以|試著|在家|不妨/.test(s)?practiceText(s).replace(/\d+(?:\.\d+)?\s*(?:分鐘|小時|秒鐘|秒|次|組|題|天|週)/g,'').replace(/[\[［][\s\d,，+−.–-]*[\]］]/g,'').replace(/(?:輸入|測試|試試|嘗試|代入|換成|改成|例子|範例)\s*[:：]?\s*[−-]?\d+(?:\.\d+)?/g,''):s).join(' ')).filter(x=>!nums(source(r)+' '+assignment(r)+' '+selfCheck(r)).includes(x)));if(unknown.length)a.push('找不到數字依據：'+unknown.join('、'))
  let scores=Array.from(d.normalize('NFKC').matchAll(/(-?\d+(?:\.\d+)?)\s*分(?!鐘|組|配|類|為|之|別|頁|析|割|解|工|段)/g),m=>Number(m[1]))
  for(let m of d.normalize('NFKC').matchAll(/(?:成績|分數|得分|拿到|考到|考了|獲得|評量結果|測驗結果)[\s:為是約有共計達到得了]*(-?\d+(?:\.\d+)?)(?![\d.]|\s*(?:分鐘|組|題|次|個|小時|秒|項|筆))/g))scores.push(Number(m[1]))
  if(r.score!==100&&/(?:得|拿|考|獲|為|是|次|驗|業|習|績|數|了|到|評|分)\s*(?:了|到|了個)?滿分|滿分[了！!。]/.test(d))a.push('滿分敘述與成績不符')
@@ -239,7 +249,10 @@ function runLab(){
  $('labHint').textContent=fail?`先用 [${fail.arr}] 重現錯誤。${!gt?'請比較小於和大於會留下哪一個值。':'檢查初始值是否來自輸入。'}`:'全部通過。試著新增反例，並口述空串列的處理方式。'
  report=`教師測試：最大值 ${lines.length-lines.filter(x=>!x.ok).length}/${lines.length} 通過。輸入 [${a}] 得 ${show(lines.at(-1).m)}。`+(fail?`反例 [${fail.arr}] 預期 ${show(fail.expected)}，得到 ${show(fail.m)}。`:'')
  report+=' 自訂測試'+(cases.some(x=>JSON.stringify(x)===JSON.stringify(a))?'與內建重複，合計 '+cases.length+' 種不同輸入。':'為新增案例。')
- $('trace').innerHTML=table(['索引','輸入','原值','更新後'],trace)
+ let labels=['索引','輸入','原值','更新後']
+ $('trace').classList.toggle('wide-values',trace.some(a=>a.some(v=>String(v).length>6)))
+ $('trace').innerHTML=table(labels,trace)
+ $('trace').querySelectorAll('td').forEach(c=>c.dataset.label=labels[c.cellIndex])
  $('tests').innerHTML=`<p class="rule">${esc(report)}</p>`+table(['輸入','預期','實測'],lines.map(x=>[x.arr.length>5?`<details><summary>${x.arr.length} 項</summary><div class="wrap">[${x.arr}]</div></details>`:'['+x.arr+']',show(x.expected),`<span class="pill ${x.ok?'':'red'}">${show(x.m)}</span>`]))
 }
 const phases=['暖身','示範','分組實作','互評','出口題'],agents=['教案','審查','統整'],refs=()=>notes.filter(n=>citations().includes(n.id)).map(n=>n.id+' '+n.note).join('\n')

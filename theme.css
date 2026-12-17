@@ -39,3 +39,17 @@
  main a[href],dialog a[href],footer a[href]{display:inline-flex;align-items:center;min-height:44px;min-width:44px;max-width:100%;overflow-wrap:anywhere}
 }
 
+
+#trace{container-type:inline-size;min-width:0;font-variant-numeric:tabular-nums}
+#trace th,#trace td{padding-inline:clamp(3px,1.5cqi,10px)}
+@container (max-width:650px){
+ #trace.wide-values table,#trace.wide-values tbody,#trace.wide-values tr{display:block}
+ #trace.wide-values thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #trace.wide-values tr{border:1px solid var(--line);border-radius:12px;margin:0 0 10px;overflow:hidden}
+ #trace.wide-values td{display:flex;justify-content:space-between;gap:6px;padding:7px 10px;border:0;white-space:normal;overflow-wrap:anywhere}
+ #trace.wide-values td:before{content:attr(data-label);color:#48665d;flex:none;font-size:13px}
+ #trace.wide-values td:first-child{background:#eef4ed}
+ #trace.wide-values td:last-child{font-weight:700;color:#135e4e}
+}
+@container (max-width:360px){#trace td,#trace th{padding-inline:2px;font-size:13px}}
+
