@@ -24,3 +24,5 @@
 @media(max-width:415px){nav a{flex-direction:column;line-height:1.2;gap:3px}}
 @media(min-width:1021px){.author.smOnly{display:none}}
 
+.jumpbar{display:none}@media(max-width:1020px){.jumpbar{display:flex;position:sticky;top:0;z-index:3;flex-wrap:wrap;gap:4px;background:var(--paper);padding:5px 0}.jumpbar button{font-size:13px;padding:6px 9px;background:#dfeee7;border-radius:30px}#screen section{scroll-margin-top:54px}html{scroll-padding:10px}}
+@media(max-width:425px){.jumpbar button{font-size:12px;padding:6px 7px}#screen section{scroll-margin-top:92px}}

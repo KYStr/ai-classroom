@@ -13,9 +13,13 @@ function poster(i,edit={},ratio=1.25){
  <div style="position:absolute;top:42px;left:56px;font:bold 28px Arial;letter-spacing:4px">K / CODE　 ✳　程式研習室</div>
  <div style="position:absolute;top:43px;right:56px;font-size:26px">${name}　0${i+1}</div>
  <div style="position:absolute;top:100px;left:56px;right:56px;border-bottom:2px solid"></div>
- <img alt="" src="art${img}.png" style="position:absolute;object-fit:cover;left:${land?590:(1080-im)/2}px;top:${land?120:top}px;width:${land?440:im}px;height:${land?440:im}px;border-radius:${style===0?'50%':style===1?'60px':'50% 50% 36px 36px'}">
+ ${edit.steps?stepsArt(edit.steps,land,im,top,fg,bg):` <img alt="" src="art${img}.png" style="position:absolute;object-fit:cover;left:${land?590:(1080-im)/2}px;top:${land?120:top}px;width:${land?440:im}px;height:${land?440:im}px;border-radius:${style===0?'50%':style===1?'60px':'50% 50% 36px 36px'}">`}
  <div style="position:absolute;left:56px;top:${land?147:style===1?top+im+31:136}px;width:${wid}px;font-size:${sz}px;letter-spacing:-2px">${esc(t)}</div>
  <div style="position:absolute;left:56px;top:${land?355:style===2?277:H-215}px;width:${land?480:952}px;font-size:${land?28:38}px;line-height:1.42">${esc(d)}</div>
  <div style="position:absolute;bottom:${land?37:39}px;left:56px;background:${fg};color:${bg};padding:14px 29px;border-radius:45px;font-size:${land?24:31}px">${esc(b)}</div>
  ${!land?'<div style="position:absolute;bottom:43px;right:50px;font:bold 57px Arial">↗</div>':''}</article>`
+}
+function stepsArt(steps,land,im,top,fg,bg){
+ let w=land?430:im+100,h=land?415:im
+ return `<div style="position:absolute;top:${land?130:top}px;left:${land?595:(1080-w)/2}px;width:${w}px;height:${h}px;display:flex;flex-direction:column;justify-content:space-evenly">${steps.map((x,i)=>`<div style="display:flex;align-items:center;gap:18px;border:solid 4px ${fg};border-radius:24px;padding:24px 20px;font-size:${land?26:Math.floor(w/15)}px;color:${i===2?bg:fg};background:${i===2?fg:bg}"><b style="font-family:Arial">0${i+1}</b>${esc(x)}</div>`).join('')}</div>`
 }
