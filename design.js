@@ -8,7 +8,7 @@ const visuals=[
 function poster(i,edit={},ratio=1.25){
  let [name,t,d,b,img,bg,fg]=visuals[i],land=ratio<1,H=Math.round(1080*ratio),pad=56,chart=i===5&&!land,style=i%3
  if(edit.steps)name='步驟圖解';t=edit.title||t;d=edit.body||d;b=edit.line||b;img=edit.image??img
- let wid=land?536:style===0?924:965,sz=Math.min(land?78:116,Math.floor(wid/(land?Math.ceil(t.length/2):t.length))),im=land?490:Math.min(780,H-550),top=style===1?146:style===2?H-im-140:300
+ let wid=land?536:style===0?924:965,sz=Math.min(land?78:116,Math.floor(wid/(land?Math.ceil(graphemes(t).length/2):graphemes(t).length))),im=land?490:Math.min(780,H-550),top=style===1?146:style===2?H-im-140:300
  return `<article class="poster" style="width:1080px;height:${H}px;color:${fg};background:${bg};font-family:'Microsoft JhengHei',sans-serif;position:relative;overflow:hidden;line-height:1.2;text-align:left;font-weight:700">
  <div style="position:absolute;top:42px;left:56px;font:bold 28px Arial;letter-spacing:4px">K / CODE　 ✳　程式研習室</div>
  <div style="position:absolute;top:43px;right:56px;font-size:26px">${name}　0${i+1}</div>
