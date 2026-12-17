@@ -34,7 +34,7 @@ function warn(r,d=r.draft,who=d===r.draft?r.audience:role){
  let original=d;d=currentClaims(d)
  if(/(?:拿到|拿了|得到|獲得|評為|成績|等第|評級|本次|這次|得了|考了)\s*(?:為|是|達到|[:：])?\s*(?:[A-F][+-]?(?![a-z0-9])|[甲乙丙丁優特]等|優良|優秀|優等|特優)/i.test(d))a.push('無字母等第換算依據，請改用原始成績')
  if(r.mode==='線上'&&d.includes('動腦時間'))a.push('線上課不可包含動腦時間')
- if(!r.complete&&(!original.normalize("NFKC").replaceAll(" ","").includes(r.stop.normalize("NFKC").replaceAll(" ",""))||/(?:全部|全數|整堂課|課程|本課|本堂課|本單元)(?:已經?|都)?完成|已(?:經)?完成(?:了)?(?:本堂|整堂|所有|全部|整個|課程|本課|本單元|整份|[。！!，,]|$)/.test(d)))a.push('未完成章節與文字不符')
+ if(!r.complete&&(!original.normalize("NFKC").replaceAll(" ","").includes(r.stop.normalize("NFKC").replaceAll(" ",""))||/(?:全部|全數|整堂課|課程|本課|本堂課|這堂課|本節課|這節課|本單元|這個單元)(?:已經?|都|全部|順利|全數|也|均|圓滿)*(?:完成|結束了|上完|學完|做完)|已(?:經)?完成(?:了)?(?:這堂|此堂|該堂|這節|本節|這門|本次課|這次課|今天的課|今日課|這個單元|此單元|本堂|整堂|所有|全部|整個|課程|本課|本單元|整份|[。！!，,]|$)/.test(d)))a.push('未完成章節與文字不符')
  if((r.score===null||r.score<S.limit)&&/(?:本次|這次|成績|評量|測驗|作業|練習|作品|分數|學生)(?:目前|已經|都|也|已|順利|成功|均|確實|確定|全部|全數)*(?:達標|通過評量|合格|及格|達到(?:及格|通過|合格)門檻)/.test(d))a.push('達標描述與成績紀錄不符')
  if(r.score!==null&&r.score>=S.limit&&/(?:不及格|未達標|沒達標|沒有達標|未達(?:到)?(?:門檻|標準|及格)|未通過評量)/.test(d))a.push('成績已達門檻，請核對未達標的敘述')
  if(r.score!==null&&/(?:尚未|還沒|未曾|未|沒有|沒)(?:按時)?(?:繳交|交作業|交件|上傳|提交|交出|補交)|(?:作業|作品)(?:仍|還是|仍然|這次)?(?:缺交|待補交|未交|沒交)|本次缺交/.test(d))a.push('已有成績，請核對缺交描述與評量紀錄')
@@ -132,7 +132,18 @@ let editing,staged
 function editor(x,kind){
  editing=kind==='edit'?x:null
  let r=editing||(kind==='retest'?{...x,round:Math.max(...mine().filter(z=>z.unit===x.unit).map(roundOf))+1,day:new Date().toLocaleDateString('sv-SE'),score:null,proof:'',complete:false,brain:'',stop:''}:null)||{group:x?.group,student:kind==='next'?x.student:'',alias:kind==='next'?x.alias:'',lesson:kind==='next'?x.lesson+1:1,day:new Date().toLocaleDateString('sv-SE'),mode:x?.mode,level:x?.level}
- pop(editing?'更新後需重新審核 · 換班或換人請新增':'新增課堂紀錄',`<div class="pair">${field('group','班級',r.group,'text',editing?'readonly':'')+field('student','學生代碼',r.student,'text',editing?'readonly':'')+field('alias','暱稱',r.alias)+(editing?'<label class="row"><input type="checkbox" id="renameAll" style="width:auto">更名時同步同班同代碼的其他課堂（原回饋存入歷史，需重審）</label>':'')+field('day','上課日期',r.day,'date')+field('unit','單元',r.unit)+(editing&&S.rows.some(z=>z.id!==r.id&&z.group===r.group&&z.student===r.student&&z.unit===r.unit)?'<label>同一學生還有其他回合，更名會影響重測關係<select id="renameUnit"><option value="">更名時請選範圍</option><option value="all">同步全部回合，保留關係並重審</option><option value="one">只改本筆，拆開追蹤</option></select></label>':'')+field('round','評量回合 · 重測請遞增',roundOf(r),'number','min="1"')+field('lesson','總節次',r.lesson,'number')+select('mode','形式',['線上','實體'],r.mode)+select('level','級別',['初階','中階','高階'],r.level)+field('score','成績 · 留空為缺交',r.score,'number','step="0.1"')+select('complete','課程進度',['未完成','已完成'],r.complete?'已完成':'未完成')}</div>${field('stop','未完成時填停留章節',r.stop)+field('brain','實體課動腦觀察',r.brain)+area('proof','驗收證據',r.proof,2)+area('next','下次挑戰',r.next,2)+btn('commit','儲存紀錄','')}`)
+ pop(editing?'更新後需重新審核 · 換班或換人請新增':'新增課堂紀錄',`<div class="pair">${field('group','班級',r.group,'text',editing?'readonly':'')+field('student','學生代碼',r.student,'text',editing?'readonly':'')+field('alias','暱稱',r.alias)+(editing?'<label class="row"><input type="checkbox" id="renameAll" style="width:auto">更名時同步同班同代碼的其他課堂（原回饋存入歷史，需重審）</label>':'')+field('day','上課日期',r.day,'date')+field('unit','單元',r.unit)+(editing&&S.rows.some(z=>z.id!==r.id&&z.group===r.group&&z.student===r.student&&z.unit===r.unit)?'<label>同一學生還有其他回合，更名會影響重測關係<select id="renameUnit"><option value="">更名時請選範圍</option><option value="all">同步全部回合，保留關係並重審</option><option value="one">只改本筆，拆開追蹤</option></select></label>':'')+field('round','評量回合 · 重測請遞增',roundOf(r),'number','min="1"')+field('lesson','總節次',r.lesson,'number')+select('mode','形式',['線上','實體'],r.mode)+select('level','級別',['初階','中階','高階'],r.level)+field('score','成績 · 留空為缺交',r.score,'number','step="0.1"')+select('complete','課程進度',['未完成','已完成'],r.complete?'已完成':'未完成')}</div>${field('stop','未完成時填停留章節',r.stop)+field('brain','實體課動腦觀察',r.brain)+area('proof','驗收證據',r.proof,2)+area('next','下次挑戰',r.next,2)}<div id="unitChange" role="status" hidden class="alert"></div>${btn('commit','儲存紀錄','')}`)
+ if(r.unit){
+ let initial=r.next,auto=initial
+ $('unit').oninput=()=>{
+ let u=val('unit'),msg=$('unitChange'),next=$('next')
+ msg.hidden=u===r.unit||!u
+ if(initial==='用全負數陣列測試初始值'&&next.value===auto){
+ auto=msg.hidden||/陣列|最大值/.test(u)?initial:/字典|映射/.test(u)?'查詢不存在的鍵，並保留值為零的項目':/河內塔|漢諾塔/.test(u)?'用三片圓盤畫出呼叫樹，逐步驗證移動規則':/迴圈/.test(u)?'記錄每輪變化，檢查終點是否包含在內':/函式/.test(u)?'用兩組輸入驗證函式的回傳值':'以「'+u+'」設計一個例子，先預測再驗證'
+ next.value=auto}
+ msg.textContent='單元已更動。'+(next.value===initial?'仍保留原挑戰。':'請確認下次挑戰。')+'請核對驗收證據、停留章節與挑戰是否符合新單元。'
+ }
+ }
 }
 function validate(r){
  if(!Number.isSafeInteger(roundOf(r))||roundOf(r)<1||typeof r.complete!=='boolean'||!['brain','stop','draft','tests'].every(k=>typeof r[k]==='string')||!['group','student','alias','unit','proof','next','id','day'].every(k=>typeof r[k]==='string'&&r[k].trim())||!/^[\w-]+$/.test(r.id)||!r.day.match(/^\d{4}-\d\d-\d\d$/)||!Number.isFinite(Date.parse(r.day))||new Date(r.day).toISOString().slice(0,10)!==r.day||!Number.isSafeInteger(r.lesson)||r.lesson<1||!['線上','實體'].includes(r.mode)||!['初階','中階','高階'].includes(r.level)||mapped(r).includes('超出')||!r.complete&&!r.stop||r.mode==='實體'&&!r.brain||r.score!==null&&(!Number.isFinite(r.score)||Number(r.score.toFixed(1))!==r.score||r.score<0||r.score>100))throw Error('請核對必要欄位、日期、節次、停留章節、動腦觀察與 0–100 分範圍（最多一位小數）。'+r.id)
@@ -769,6 +780,7 @@ function punctuate(s){return /[。！？?!；.]$/.test(s)?s:s+'。'}
 
 function currentClaims(s){return s.normalize('NFKC').replace(/(?:下次|下回|下一次|未來|日後)?(?:若是|若|如果|假如|倘若)(?:仍|還|成績|作業|測驗|練習|學生)*(?:未達標|未及格|不及格|未通過|未繳交|尚未繳交|未交|缺交|達標|及格)/g,'條件').replace(/(?:下次|下一次|下回|下堂|未來|下週)(?:的)?(?:目標|希望|力拚|挑戰|爭取|期望)[為是達到提高至能拿考取:\s]*\d+(?:\.\d+)?\s*分/g,'目標').replace(/(?:若是|如果|假如|倘若|如|若|是否|有沒有|是不是|能否確認)(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交了)|(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交|繳|交出|繳完|做完)了?(?:嗎|沒|嗎呢)/g,'').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
 function topic(s){
+ if(/河內塔|漢諾塔|hanoi/i.test(s))return ['三根柱 A、B、C，從 A 移到 C。一次只移頂端一片，大盤不可壓小盤。先畫兩片的移動順序：A 到 B、A 到 C、B 到 C。','把上方 n−1 片借 C 移到 B，再把最大盤從 A 移到 C，最後借 A 把 B 上的 n−1 片移到 C。零片時直接返回。','基礎組用紙片驗證兩片需 3 步，進階組畫出三片的呼叫樹。出口題：三片最少要幾步？答案是 7 步，上層先移 3 步，最大盤移 1 步，上層再移 3 步。']
  if(/交叉驗證|機器學習|cross.validation/i.test(s))return ['先保留獨立測試集。其餘資料以相同的五折切分比較候選模型，每折只用訓練部分擬合前處理。','調參時查看測試誤差會造成資料洩漏。以各折驗證誤差的平均與波動比較模型，選定後再用測試集評估。','基礎組畫出訓練與驗證索引，進階組比較模型穩定性。出口題：100 筆訓練資料做五折交叉驗證，一折各用多少？答案是訓練 80 筆、驗證 20 筆，獨立測試集不參與選模。']
  if(/影像|像素|圖片處理|圖像處理|image processing/i.test(s))return ['用 2 × 2 灰階影像示範像素位置，先標出每一列。','上下翻轉改變列序，不改變同列的左右順序。可用四個不同亮度檢查。','基礎組畫出翻轉結果，進階組檢查翻轉兩次是否還原。出口題：[[10,20],[30,40]] 上下翻轉後像素如何排列？答案是 [[30,40],[10,20]]。']
  if(lessonLanguage()==='HTML5'&&/表單|form/i.test(s))return ['建立含 label 與 input 的表單，讓標籤的 for 對應輸入欄的 id。','只有 id 而沒有 name 的輸入欄不會出現在一般表單提交資料中。','基礎組核對標籤，進階組檢查 required。出口題：輸入欄有 id 卻沒有 name，送出時會包含該值嗎？答案是不會，需設定 name。']
