@@ -139,7 +139,7 @@ function db(){let r=row();return `<section class="stack"><div class="split"><h2>
 <div class="row">${field('q','搜尋代碼、暱稱、單元、證據',query)+select('fil','追蹤狀態',[...statuses,'已結案','未結案'],fil)+select('view','檢視',['表格','看板','日期'],mode==='table'?'表格':mode)}</div><small>輸入學生代碼可查同班完整歷程，包含改名前的紀錄。暱稱按各堂當時的寫法比對。</small><div id="filterNotice"></div><div id="results"></div><div id="pager"></div></section>
 <div id="activeWarning"></div><div class="pair"><section><div class="split"><h2>${esc(person(r))} · 學習軌跡</h2>${btn('retest','重測 · '+r.alias+' '+r.unit+' R'+roundOf(r),'ghost compact')+btn('next','續開一堂','ghost compact')}</div>${mine().map(x=>`<div class="line">${btn('select:'+x.id,x.day+'　'+lessonLanguage(x)+' · '+x.unit+' R'+roundOf(x)+' · '+(x.score??'缺交'),r===x?'compact':'compact ghost')}<p>${esc(x.proof)}</p><small>下一步　${esc(assignment(x))}</small></div>`).join('')}</section><section><div class="split"><h2>${esc(mapped(r))}</h2>${btn('edit','編輯紀錄')}</div><p>${esc(source(r))}</p>${link(1,'撰寫回饋','btn')}<p>Notion 交換用識別碼　${esc(r.id)}</p><small>預設匯出目前班級的篩選結果，含所有分頁。聯絡欄固定留白。從資料管理匯回，依識別碼預覽更新。</small></section></div>
 <section id="library"><div class="split"><h2>知識庫</h2>${btn('notion','Notion AI 驗收題實測','ghost','sparkles')}</div>${field('find','搜尋教師講義 · '+notes.length+' 頁','示範')}<div id="hits"></div>${link(7,'帶入共備')}</section>`}
-function selectedRows(){return group().filter(x=>(fil==='全部'||statusOf(x)===fil||fil==='已結案'&&x.done||fil==='未結案'&&!x.done&&statusOf(x)!=='已完成'&&latest(x))&&[x.student,x.alias,x.proof,x.unit,x.next].join(' ').toLowerCase().includes(query.toLowerCase()))}
+function selectedRows(){return group().filter(x=>(fil==='全部'||statusOf(x)===fil||fil==='已結案'&&x.done||fil==='未結案'&&!x.done&&statusOf(x)!=='已完成'&&latest(x))&&[x.student,x.alias,x.proof,x.unit,x.next].join(' ').toLowerCase().includes(query.trim().toLowerCase()))}
 let dbPage=0,dbSize=0
 function pageSize(){return dbPage&&dbSize?dbSize:(matchMedia('(max-width:700px)').matches?5:9)}
 function filter(){
@@ -328,7 +328,7 @@ function code(){return `${arrayUnit()?'':'<section>'+otherLab()+'<div class="row
  <section><h2>自動測試</h2><div id="tests"></div><div id="labHint" class="rule"></div><p>測試是教師準備的教材，學生是否完成須另行觀察。</p>${arrayUnit()?btn('attach','附到 '+person(row())+' 的紀錄並重審',''):'<div class="alert">這是陣列延伸題。切換到陣列課後才能附加。</div>'}<div class="rule">已存快照　${esc(row().tests||'尚未附加')}</div><small>附加時保留舊稿供比對，取消原核准。</small>${link(1,'寫回饋','link')}</section></div>${arrayUnit()?'':'</details>'}`}
 let report,snippet,pythonSource
 function runLab(){
- let input=val('arr').normalize('NFKC').replaceAll('−','-').replaceAll('、',','),a=input?input.split(',').map(x=>x.trim()?Number(x):NaN):[],init=$('init').selectedIndex,gt=!$('op').selectedIndex
+ let input=val('arr').normalize('NFKC').replaceAll('−','-').replaceAll('、',',').replace(/^\[([^\[\]]*)\]$/,'$1').trim(),a=input?input.split(',').map(x=>x.trim()?Number(x):NaN):[],init=$('init').selectedIndex,gt=!$('op').selectedIndex
  report='';$('labHint').textContent='';$('trace').innerHTML='';$('tests').innerHTML='';$('snippet').textContent=''
  let invalid=a.length>50||a.some(x=>!Number.isSafeInteger(x))||input&&!input.split(',').every(x=>/^[+-]?\d+$/.test(x.trim()));for(let k of ['python','js','attach']){let b=document.querySelector('[data-act="'+k+'"]');if(b)b.disabled=!!invalid}if(invalid){$('trace').textContent='請輸入最多 50 個十進位整數，限安全整數範圍 ±9007199254740991，請檢查逗號。';return}
  let show=x=>val('language')==='Python'?(x===null?'None':x===-Infinity?'-inf':String(x)):String(x);let trace=[],lines=[...cases,a].map((arr,i)=>{
@@ -766,6 +766,7 @@ function validateTimes(parts){
    let count=/補交|缺交|未交/.test(label)?expected.待補交:expected.需補練
    if(count)throw Error('仍有 '+count+' 人'+label+'相關待辦，請核對分組。')
   }
+  for(let [,label,value] of text.matchAll(/(待補交|缺交|需補練|實繳|進行中|已完成|完成且達標)(?:的)?(?:人數|筆數|數量)[共有計合為是:約\s]*(\d+)/g))if(+value!==expected[label])throw Error(label+'人數應為 '+expected[label]+'，請重新核對。')
   const marks=unit().filter(r=>r.score!==null).map(r=>r.score)
   for(let q of text.split(/[。；！？\n;]/)){
    if(!/(?:全班|全體|全員|全數|全部|所有|每位|每個|每人|每一|大家|無人|人人|均已|都已|皆已|通通)/.test(q)||/(?:若|假設|如果|假如|希望|目標|期望|力求|預期|下次|尚未全部|並非|不是所有|並未全部|並非全|是否|未必)/.test(q))continue
@@ -818,7 +819,7 @@ function validateTimes(parts){
    if(a.every(Number.isFinite)&&Math.abs(Number(answer)-expected)>1e-9)throw Error('請重新驗算'+kind+'，這組輸入應得到 '+expected+'。')
   }
   for(let [,n] of text.normalize('NFKC').matchAll(/(?:總分|分數總和|成績總和|得分合計|成績加總|分數加總)[共為是有計:約\s]*(\d+(?:\.\d+)?)/g))if(+n!==totals.sum)throw Error('總分與實繳統計不符，請核對 '+totals.sum+'。')
-  for(let m of text.matchAll(/(?:全班|全組|班級|本班|本單元|總人數|本次|本堂|這次|課堂|班上)[共有計合為是:約\s]*(\d+)\s*(?:人|位|名)/g)){
+  for(let m of text.matchAll(/(?:全班|全組|班級|本班|本單元|總人數|本次|本堂課|本堂|本課|這次|課堂|班上)[一共有計合為是:約\s]*(\d+)\s*(?:人|位|名)/g)){
     let tail=text.slice(m.index+m[0].length).replace(/^(?:學生|同學|孩子|學員|的成績|成績|作業|仍|目前|都|已經|已|\s)*/,'')
     let cut=tail.match(/^(低於|未滿|小於|高於|超過|大於|不低於|達到|至少|未達|不足|等於|不超過)\s*(\d+(?:\.\d+)?)/),count=unit().length
     if(cut){let [,op,b]=cut;count=marks.filter(x=>/^(未滿|低於|小於|未達|不足)$/.test(op)?x<+b:/^(高於|超過|大於)$/.test(op)?x>+b:op==='等於'?x===+b:op==='不超過'?x<=+b:x>=+b).length}
@@ -902,7 +903,7 @@ function timeText(text){
 function punctuate(s){return /[。！？?!；.]$/.test(s)?s:s+'。'}
 
 
-function currentClaims(s){return s.normalize('NFKC').replace(/(?:下次|下一次|下回|下堂|下週|下個月|未來|希望|期盼|期待|爭取|挑戰|期許|目標)(?:(?!已經|已拿|這次|本次|今天|這回|目前)[^。！？,;，；\n]){0,18}?(?:滿分|一百分|100\s*分|拿到[ABC][+-]?|考到[ABC][+-]?)/g,'未來目標').replace(/(?:下次|下回|下一次|未來|日後)?(?:若是|若|如果|假如|倘若)(?:仍|還|成績|作業|測驗|練習|學生)*(?:未達標|未及格|不及格|未通過|未繳交|尚未繳交|未交|缺交|達標|及格)/g,'條件').replace(/(?:下次|下一次|下回|下堂|未來|下週)(?:的)?(?:目標|希望|力拚|挑戰|爭取|期望)[為是達到提高至能拿考取請試著看努力嘗試達成把目標設定期望下次再你孩子獲得:\s]*\d+(?:\.\d+)?\s*分/g,'目標').replace(/(?:若是|如果|假如|倘若|如|若|是否|有沒有|是不是|能否確認)(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交了)|(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交|繳|交出|繳完|做完)了?(?:嗎|沒|嗎呢)/g,'').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
+function currentClaims(s){return s.normalize('NFKC').replace(/(?:下次|下一次|下回|下堂|下週|下個月|未來|希望|期盼|期待|爭取|挑戰|期許|目標)(?:(?!已經|已拿|這次|本次|今天|這回|目前)[^。！？,;，；\n]){0,18}?(?:滿分|一百分|100\s*分|拿到[ABC][+-]?|考到[ABC][+-]?)/g,'未來目標').replace(/(?:下次|下回|下一次|未來|日後)?(?:若是|若|如果|假如|倘若)(?:仍|還|成績|作業|測驗|練習|學生)*(?:未達標|未及格|不及格|未通過|未繳交|尚未繳交|未交|缺交|達標|及格)/g,'條件').replace(/(?:下次|下一次|下回|下堂|未來|下週)(?:的|請|再|一起|孩子|要|可以|試著|努力|來|繼續|請你|同學|\s)*(?:目標|希望|力拚|挑戰|爭取|期望)[為是達到提高至能拿考取請試著看努力嘗試達成把目標設定期望下次再你孩子獲得:\s]*\d+(?:\.\d+)?\s*分/g,'目標').replace(/(?:若是|如果|假如|倘若|如|若|是否|有沒有|是不是|能否確認)(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交了)|(?:已經?)?(?:繳交|提交|補交|上傳|交齊|交作業|交|繳|交出|繳完|做完)了?(?:嗎|沒|嗎呢)/g,'').replace(/(?:第一次練習|初次練習|首測時|初測時|上次|上回|上週|上一堂|前次|前一堂|先前|之前|過去|昨日|昨天)(?:(?!訂正後|重測後|今天|本次|這次|本堂|目前|這回)[^。！？,;，；\n])*/g,'')}
 function aggregateKind(s){
  if(/最小值|最小數|找最小|minimum|\bmin\b/i.test(s))return '最小值'
  if(/陣列|串列|列表|array|list/i.test(s))return /平均|mean|average/i.test(s)?'平均':/總和|加總|求和|總計|sum/i.test(s)?'加總':''
