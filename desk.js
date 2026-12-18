@@ -25,7 +25,7 @@ function practiceText(s){
  s=s.replace(/\d+(?:\.\d+)?\s*分(?=成|為|作)/g,'分')
  s=s.replace(/\b[a-zA-Z_][\w.]*\s*\([-+\w.,\s\[\]'"]*\)/g,'練習運算式')
  // Only remove counts in requested exercises. Keep marks and past observations for validation.
- const action=/(?:分成|分為|切成|拆成|分作|準備|練習|撰寫|寫出|設計|試做|新增|建立|舉出|製作|列出|完成|測試|產生|再做|做|試|用|交出|繳交|提交)\s*\d+\s*(?:等份|等分|份|段|部分|個|筆|行|種|頁|張|組|道|條|項|輪|例|塊|套|次|題)/g
+ const action=/(?:分成|分為|切成|拆成|分作|準備|練習|撰寫|寫出|寫|做出|練|舉|列|增加|完成|找出|找|新增|提出|整理|提供|試|製作|建立|做|記錄|畫出|畫|讀|閱讀|比較|檢查|設計|試做|新增|建立|舉出|製作|列出|完成|測試|產生|再做|做|試|用|交出|繳交|提交)\s*\d+\s*(?:等份|等分|份|段|部分|個|筆|行|種|頁|張|組|道|條|項|輪|例|塊|套|次|題)/g
  const cues=/請|下次|建議|試著|不妨|可以|挑戰|在家/g
  const facts=/本次|這次|已經|昨天|今天|剛才|已|收到|共交|交了|繳了|取得|拿到|得分|考了|成績|分數|完成了|[;；]/g
  return s.replace(action,(m,i)=>{
@@ -179,6 +179,7 @@ function commit(){
  if(r.mode==='線上')r.brain='';if(r.complete)r.stop=''
  if(editing)r.priorTask=r.unit!==editing.unit?editing.unit+' · '+editing.next:editing.priorTask
  if(editing&&r.unit!==editing.unit&&r.proof===editing.proof&&!r.proof.startsWith('【舊課待核】'))r.proof='【舊課待核】'+r.proof
+ if(r.day&&r.day!==editing?.day&&(+r.day.slice(0,4)<1990||+r.day.slice(0,4)>new Date().getFullYear()+5)&&!confirm('上課日期 '+r.day+' 與目前年份相距較遠，確認仍要儲存嗎？'))return
  if(!$('score').validity.valid)throw Error('請輸入完整的數字，成績須在 0 到 100 之間，最多一位小數。')
  if(editing&&JSON.stringify(flat(r))===JSON.stringify(flat(editing))){modal.close();toast('未更動欄位，已保留原稿與審核狀態');return}if(editing&&(editing.student!==r.student||editing.group!==r.group))throw Error('既有紀錄不允許改派學生或跨班，請新增紀錄。');let rows=editing?S.rows.map(x=>x===editing?r:x):[r,...S.rows];if(editing&&editing.unit!==r.unit&&$('renameUnit')){if(!val('renameUnit'))throw Error('修改單元會影響重測關係，請選擇同步所有回合或拆開追蹤。');if(val('renameUnit')==='all')rows=rows.map(z=>{if(z.id===r.id||z.group!==r.group||z.student!==r.student||z.unit!==editing.unit||lessonLanguage(z)!==lessonLanguage(editing))return z;let y=structuredClone(z);clearDraft(y);y.unit=r.unit;y.tests='';delete y.lab;return y})}validateAll(rows);if(editing){remember(editing,true);r.history=editing.history;r.approvalHistory=editing.approvalHistory;r.tests=r.unit===editing.unit&&roundOf(r)===roundOf(editing)&&r.lesson===editing.lesson&&r.mode===editing.mode&&r.level===editing.level&&mapped(r)===mapped(editing)?editing.tests:'';if(r.tests)r.lab=editing.lab;if(editing.alias!==r.alias&&$('renameAll')?.checked){for(let peer of rows){if(peer.id!==r.id&&peer.student===r.student&&peer.group===r.group&&peer.alias!==r.alias){clearDraft(peer);peer.alias=r.alias}}}}S.rows=rows;pick(r.id,!!editing);return save('已儲存課堂紀錄')
 }
@@ -772,10 +773,16 @@ function validateTimes(parts){
    let count=graded?(/未達標|不及格/.test(what)?totals.low:totals.n-totals.low):what==='缺交'?totals.miss:totals.n
    if(!den||Number((100*count/den).toFixed(m[2].split('.')[1]?.length||0))!==+m[2])throw Error('請核對'+what+'率，'+(den?count+' / '+den+' 約 '+(100*count/den).toFixed(1)+'%。':'無法計算。'))
   }
-  if(/scores\.get\(["'「]乙["'」]\)\s*\|\|\s*[-−]1[^。]{0,60}答案[^。]{0,18}(?:、|,|和|與|及)\s*0/.test(text))throw Error('請重新驗算字典查詢，|| 會把乙的零值也換成 −1，保留零值請使用 ??。')
   if((jsClass()||lessonLanguage()==='HTML5')&&/字典|dict|映射/i.test(row().unit)&&text.split(/[。！？\n]/).some(q=>/(?:[Mm]ap\.get|scores\.get|缺少鍵|缺鍵|不存在的鍵|找不到鍵)/.test(q)&&!/(?:不會|不會是|並非|不是|不會丟出|誤以為|錯誤示範|Python|不能|不應)/.test(q)&&/(?:KeyError|TypeError|丟出例外|拋出錯誤|回傳\s*(?:null|None))/.test(q)))throw Error('JavaScript Map.get 在鍵不存在時回傳 undefined，請核對示範與答案。')
-  const pair=text.replaceAll('−','-').match(/scores\.get\(["'「]丙["'」](?:,\s*-1\)|\)\s*\?\?\s*-1)\s*與\s*scores\.get\(["'「]乙["'」](?:,\s*-1\)|\)\s*\?\?\s*-1)[^。]{0,32}答案[依序分別為是:\s]*(-?\d+)\s*(?:、|,|和|與|及)\s*(-?\d+)/)
-  if(pair&&(+pair[1]!==-1||+pair[2]!==0))throw Error('請重新驗算字典查詢，丙缺值使用 -1，乙的 0 必須保留。')
+  if(/字典|映射|dict/i.test(row().unit)&&/scores\.get/.test(text)){
+   const dict=new Map([['甲',80],['乙',0]])
+   for(let [,key,score] of parts[0].matchAll(/["'「]([^"'」\n]{1,30})["'」]\s*[:,，：]\s*([−-]?\d+)/g))dict.set(key,+score.replace('−','-'))
+   const normalized=text.replaceAll('−','-')
+   for(let q of normalized.split(/[。\n]/)){
+    const tests=Array.from(q.matchAll(/scores\.get\(\s*["'「]([^"'」\n]{1,30})["'」]\s*(?:,\s*(-?\d+)\s*\)|\)\s*(\?\?|\|\|)\s*(-?\d+))/g)),ans=q.match(/答案[依序分別為是:\s]*(-?\d+)\s*(?:、|,|和|與|及)\s*(-?\d+)/)
+    if(tests.length===2&&ans)tests.forEach(([,key,py,op,js],i)=>{let v=dict.get(key),fallback=Number(py??js),result=op==='||'?(v||fallback):(v??fallback);if(result!==Number(ans[i+1]))throw Error('請重新驗算字典查詢，鍵「'+key+'」應得到 '+result+'。')})
+   }
+  }
   for(let [,expr,answer] of text.replaceAll('−','-').matchAll(/(?<![\d.*/])(-?\d+(?:\s*[+-]\s*\d+)+)\s*=(?!=)\s*(-?\d+)(?![\d.])/g)){
    const operands=expr.replace(/\s/g,'').match(/[+-]?\d+/g).map(Number)
    if(operands.every(Number.isSafeInteger)&&operands.reduce((a,b)=>a+b,0)!==Number(answer))throw Error('加減算式有誤，請核對 '+expr+'。')
