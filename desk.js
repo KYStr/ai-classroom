@@ -49,6 +49,19 @@ function warn(r,d=r.draft,who=d===r.draft?r.audience:role){
  if(!d?.trim())a.push('尚未建立回饋');else{
  if(unmatched(r,d,who).some(s=>!/(?:請|建議|目標|下次|下週|下回|若|如果|之前|上週|上次|希望|可以|需補交)/.test(s)&&/(?:缺交|未交|少交|未繳交|漏交|欠交|已繳|已交|缺了|還缺|缺繳|遲交)[\s共計了有達作業作品]*[零〇一二三四五六七八九十百兩壹貳參肆伍陸柒捌玖拾]+\s*(?:份|次|筆|件|項|題|本|張)|[零〇一二三四五六七八九十百兩]+\s*份(?:作業|作品|練習)?(?:尚未交|未交|缺交|沒有交)/.test(s)))a.push('找不到繳交數量依據，請在原始紀錄補充份數。')
  if(r.proof.startsWith('【舊課待核】'))a.push('單元已變更，請先在學生資料庫更新證據或核對後移除【舊課待核】標記。')
+ {const cohort=S.rows.filter(x=>x.group===r.group&&x.unit===r.unit&&roundOf(x)===roundOf(r)&&lessonLanguage(x)===lessonLanguage(r)&&x.score!==null)
+ const scores=cohort.map(x=>x.score),mean=stats(cohort).avg
+ for(let sentence of unmatched(r,d,who))for(let claim of currentClaims(sentence).split(/[，。、,;；！\n]/)){
+  if(/下次|目標|希望|挑戰|期望|如果|試算|練習計算/.test(claim))continue
+  let base='(?:(?:全班|全組|本班|全體|班上|同組|同班|班級|班|組內|大家|同學)(?:同學)?的?(?:有效|實繳)?(?:平均|均分|均標)|平均分數|平均成績|平均水準|平均分)'
+  let higher=new RegExp('(高於|優於|超過|高過|勝過|超越|超出|領先)了?'+base+'|比'+base+'(?:值|分數|成績|分)?(?:還要|要|還|更|略|稍)?高').test(claim)
+  let lower=new RegExp('(低於|低過|低出|落後於?|不及|未達)了?'+base+'|比'+base+'(?:值|分數|成績|分)?(?:還要|要|還|更|略|稍)?低').test(claim)
+  let equal=new RegExp('(等於|正好是|就是)'+base+'|'+base+'(?:一樣|相同|持平)').test(claim)
+  let best=/(?:全班|全組|本班|班上|同組|班級|組內|全體)(?:的|成績|分數|排名|第)*最高分|(?:全班|班上|全組|同組|本班)(?:的|排名|名列|成績|分數)*(?:最高|第一|第1|榜首)/.test(claim)
+  let worst=/(?:全班|班上|全組|同組|本班)(?:的|排名|名列|成績|分數)*(?:最低|最後一名|倒數第一|墊底)/.test(claim)
+  if((higher||lower||equal||best||worst)&&(r.score===null||!scores.length||higher&&r.score<=mean||lower&&r.score>=mean||equal&&r.score!==mean||best&&r.score!==Math.max(...scores)||worst&&r.score!==Math.min(...scores)))a.push('同組實繳平均 '+mean+'，本筆 '+(r.score??'缺交')+'。比較敘述與週報不符，請確認。')
+ }
+ }
  let original=d;d=currentClaims(d)
  .replace(/(?:請勿|勿|不要|不可|不能|切勿|別|不該|不應|避免)(?:再)?(?:把|將)?\s*(?:缺交|未交|未繳|欠繳)\s*(?:視為|當作|當成|算作|等同於?|混同於?|計為|記為)\s*[0零]\s*分/g,'缺交概念')
  .replace(/(?:請|記得|提醒|麻煩|下次|下週|明天|需要|務必|可以|建議)(?:(?!已|了|今天有|這次有|本次有|拿到|得分|成績)[^，。！？,;\n]){0,16}?(?:作品|作業|功課|練習)(?:再|重新|補)?(?:交齊|繳齊|補齊|交清|繳清|交完|繳完|交妥|繳妥)(?!了)/g,'請補交')
