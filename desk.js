@@ -17,6 +17,7 @@ function escGroupNotice(){
 function brief(){let a=stats(unit()),open=actionable(),low=open.filter(x=>x.score!==null&&x.score<S.limit);return `${row().unit}單元共 ${unit().length} 人。有效成績 ${a.n} 筆，總分 ${a.sum}，${a.n?'平均 '+a.avg:'尚無實繳，無法計算平均'}。缺交 ${a.miss} 人，低於 ${S.limit} 分 ${a.low} 人。${open.length<unit().length?'統計保留歷史，已結案或已有重測者不另派任務。':''}${open.some(x=>x.score===null)?'請先核對缺交原因。':''}${!open.length?'本回合無待派任務。':low.length?'補練任務：'+unique(low.map(x=>assignment(x))).join('、')+'。':!open.some(x=>x.score!==null)?'先取得作品，再評估練習需求。':open.some(x=>x.score!==null&&!x.complete)?'先補完作品，再核對達標情形。':a.miss?'僅已繳且達標者可安排延伸任務。':'請安排進階挑戰。'}`}
 function feedback(r){if(r.proof.startsWith('【舊課待核】'))r={...r,proof:'新單元的驗收證據尚待確認'};if(role==='學生')return `這堂「${r.unit}」${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。你目前的紀錄是「${r.proof}」${r.score===null?'請先補交作品，再一起核對結果。':'練習得分 '+r.score+' 分。'}\n下次挑戰：${punctuate(assignment(r))}\n自我檢核：${selfCheck(r)}${r.tests?'\n教師示範：'+r.tests:''}`;return `${role==='家長'?'家長您好，這堂':'這堂'}「${r.unit}」課程${r.complete?'已完成':'進行到'+r.stop+'，還沒完成'}。${punctuate(r.proof)}${r.score===null?'這次作業尚未繳交，待收到作品後再評估。':'本次練習為 '+r.score+' 分。'}${r.mode==='實體'?'動腦時間：'+punctuate(r.brain):''}\n${role==='家長'?'在家可以請孩子試試看':'下次請你試試看'}：${punctuate(assignment(r))}${r.tests?'\n教師示範（非學生成績）：'+r.tests.replace(/ 自訂測試.*$/,'').replace(/^教師測試：/,'').replace(/\[([^\]]{48,})\]/g,(_,s)=>'一組含 '+s.split(',').length+' 項的測資'):''}`}
 function practiceText(s){
+ s=s.replace(/(?:Python|JavaScript|Node(?:\.js)?|HTML|CSS|Scratch|版本|version|v)\s*(?:版本|v)?\s*\d+(?:\.\d+)*/gi,'工具版本').replace(/(-?\d+)\s*的\s*(\d+)\s*次方\s*(?:為|是|等於|=)\s*(-?\d+)/g,(m,x,n,v)=>Math.pow(+x,+n)===+v?'已驗算':m)
  s=s.replace(/([−+-]?\d+(?:\.\d+)?)\s*(加上|減去|乘以|除以|[+−*/×÷-])\s*([−+-]?\d+(?:\.\d+)?)\s*(?:=|等於|為|是)\s*([−+-]?\d+(?:\.\d+)?)(?![\d.]|\s*分)/g,(m,a,op,b,v)=>{
  let x=Number(a.replace('−','-')),y=Number(b.replace('−','-')),z=/加上|\+/.test(op)?x+y:/減去|−|-/.test(op)?x-y:/乘以|×|\*/.test(op)?x*y:x/y
  return Math.abs(z-Number(v.replace('−','-')))<1e-9?'已驗算':m
@@ -81,7 +82,7 @@ function warn(r,d=r.draft,who=d===r.draft?r.audience:role){
 const fmt=x=>new Date(x).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
 async function api(path,b={}){let res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Session':document.body.dataset.session},body:JSON.stringify(b)}),d=await res.json();if(!res.ok)throw Object.assign(Error(d.error||'操作失敗'),{retry:d.retry});return d}
 function toast(t){if(modal.open&&$('toast'))$('toast').textContent='';let e=modal.open?$('hint'):$('toast');if(!e)return;e.textContent=t;clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>e.textContent='',6000)}
-function guardEdit(){return !!(modal.open&&modal.querySelector('#proof')&&modal.dataset.modified==='yes'&&!confirm('尚未儲存課堂紀錄，確定放棄修改？按取消可繼續編輯。'))}
+function guardEdit(){if(!modal.open||!modal.querySelector('#proof')||modal.dataset.modified!=='yes')return false;if(!confirm('尚未儲存課堂紀錄，確定放棄修改？按取消可繼續編輯。'))return true;if(activeForm)sessionStorage.removeItem(activeForm.key);return false}
 modal.addEventListener('input',()=>modal.dataset.modified='yes')
 modal.addEventListener('cancel',e=>{if(guardEdit())e.preventDefault()})
 modal.addEventListener('click',e=>{if(e.target.closest('a[href^="#"]'))modal.close()})
@@ -94,8 +95,8 @@ async function save(action,refresh=true){
  for(let r of S.rows)if(r.approved){let state=JSON.stringify([!!r.done,!latest(r),r.approved]);if(state!==r.savedRoute){r.statusChangedAt=r.savedRoute?new Date().toISOString():r.approved;r.savedRoute=state;archiveReview(r)}}
  S.log.unshift({time:new Date().toISOString(),action,id:row()?.id||''});S.log=S.log.slice(0,250)
  try{if(local)rev=(await api('save',{rev,data:S})).rev;else await publicSave();checkpoint=JSON.stringify(S);dirty=false}
- catch(e){S=JSON.parse(checkpoint);throw e}
- if(refresh){modal.close();render();toast(action)}
+ catch(e){preserveForm();S=JSON.parse(checkpoint);throw e}
+ if(refresh){if(activeForm&&modal.open&&modal.querySelector('#proof'))sessionStorage.removeItem(activeForm.key);modal.close();render();toast(action)}
 }
 function change(r){archiveReview(r);r.approved=false;r.done=false;delete r.savedRoute;delete r.statusChangedAt;delete r.hook}
 function go(i){if(page===i)render();else location.hash=i}
@@ -155,10 +156,30 @@ function filter(){
 let hitLimit=6
 function hits(){let found=notes.filter(n=>(n.note+n.deck+n.id).toLowerCase().includes(val('find').toLowerCase()));$('hits').innerHTML=`<small>顯示 ${Math.min(found.length,hitLimit)} / ${found.length} 頁</small>`+found.slice(0,hitLimit).map(n=>`<div class="line"><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.deck+' · '+n.id)} ↗</a><p>${esc(n.note)}</p>${btn('tag:'+n.id,citations().includes(n.id)?'取消引用':'加入共備','compact ghost').replace('<button ', '<button aria-label="'+esc((citations().includes(n.id)?'取消引用':'加入共備')+' · '+n.deck+' '+n.id)+'" ')}</div>`).join('')+(found.length>hitLimit?btn('moreNotes','顯示其餘 '+(found.length-hitLimit)+' 頁'):found.length?'':'找不到相關頁面')}
 let editing,staged
+let activeForm=null
+function preserveForm(){
+ if(!activeForm||!modal.open||!modal.querySelector('#proof'))return
+ let delta={...activeForm.conflicts}
+ for(let [id,before] of Object.entries(activeForm.base))if($(id)&&$(id).value!==before)delta[id]={before,value:$(id).value}
+ try{if(Object.keys(delta).length)sessionStorage.setItem(activeForm.key,JSON.stringify(delta));else sessionStorage.removeItem(activeForm.key)}catch{toast('本分頁無法暫存，請先複製內容。')}
+}
+window.addEventListener('pagehide',preserveForm)
 function editor(x,kind){
  editing=kind==='edit'?x:null
  let r=editing||(kind==='retest'?{...x,round:Math.max(...mine().filter(z=>z.unit===x.unit&&lessonLanguage(z)===lessonLanguage(x)).map(roundOf))+1,day:new Date().toLocaleDateString('sv-SE'),score:null,proof:'',complete:false,brain:'',stop:''}:null)||{group:x?.group,student:kind==='next'?x.student:'',alias:kind==='next'?x.alias:'',lesson:kind==='next'?x.lesson+1:1,day:new Date().toLocaleDateString('sv-SE'),mode:x?.mode,level:x?.level}
  pop(editing?'更新後需重新審核 · 換班或換人請新增':'新增課堂紀錄',`<div class="pair">${field('group','班級',r.group,'text',editing?'readonly':'')+field('student','學生代碼',r.student,'text',editing?'readonly':'')+field('alias','暱稱',r.alias)+(editing?'<label class="row"><input type="checkbox" id="renameAll" style="width:auto">更名時同步同班同代碼的其他課堂（原回饋存入歷史，需重審）</label>':'')+field('day','上課日期',r.day,'date')+field('unit','單元',r.unit)+(editing&&S.rows.some(z=>z.id!==r.id&&z.group===r.group&&z.student===r.student&&z.unit===r.unit&&lessonLanguage(z)===lessonLanguage(r))?'<label>同一學生還有其他回合，更名會影響重測關係<select id="renameUnit"><option value="">更名時請選範圍</option><option value="all">同步全部回合，保留關係並重審</option><option value="one">只改本筆，拆開追蹤</option></select></label>':'')+field('round','評量回合 · 重測請遞增',roundOf(r),'number','min="1"')+field('lesson','總節次',r.lesson,'number')+select('mode','形式',['線上','實體'],r.mode)+select('level','級別',['初階','中階','高階'],r.level)+field('score','成績 · 留空為缺交',r.score,'number','step="0.1"')+select('complete','課程進度',['未完成','已完成'],r.complete?'已完成':'未完成')}</div>${field('stop','未完成時填停留章節',r.stop)+field('brain','實體課動腦觀察',r.brain)+area('proof','驗收證據',r.proof,2)+area('next','下次挑戰',r.next,2)}${r.priorTask?'<details><summary>上次換單元前的挑戰</summary><p>'+esc(r.priorTask)+'</p></details>':''}<div id="unitChange" role="status" hidden class="alert"></div>${btn('commit','儲存紀錄','')}`)
+ let key='studio-edit-record-'+kind+'-'+(x?.id||'new')
+ let base=Object.fromEntries([...modal.querySelectorAll('input[id]:not([type=checkbox]),textarea[id],select[id]')].map(f=>[f.id,f.value]))
+ activeForm={key,base,conflicts:{}}
+ let pending=JSON.parse(sessionStorage.getItem(key)||'null')
+ if(pending){
+ let info=document.createElement('div');info.className='alert';info.textContent='已找回未儲存的變更，請核對後儲存。'
+ for(let [id,entry] of Object.entries(pending))if(Object.hasOwn(base,id)&&base[id]!==entry.value){
+ if(base[id]===entry.before)$(id).value=entry.value
+ else{activeForm.conflicts[id]=entry;let choose=document.createElement('button');choose.type='button';choose.textContent='目前保留新版「'+base[id]+'」。採用暫稿「'+entry.value+'」';choose.onclick=()=>{delete activeForm.conflicts[id];$(id).value=entry.value;choose.disabled=true;$(id).focus()};info.append(choose)}
+ }
+ modal.querySelector('.stack').prepend(info);modal.dataset.modified='yes'
+ }
  if(r.unit){
  let initial=r.next,auto=initial
  const suggested=u=>/^(陣列|最大值)$/.test(u)?'用全負數陣列測試初始值':aggregateKind(u)?'以不同輸入驗證'+aggregateKind(u):/字典|映射/.test(u)?'查詢不存在的鍵，並保留值為零的項目':/河內塔|漢諾塔/.test(u)?'用三片圓盤畫出呼叫樹，逐步驗證移動規則':/迴圈/.test(u)?'記錄每輪變化，檢查終點是否包含在內':/函式/.test(u)?'用兩組輸入驗證函式的回傳值':'以「'+u+'」設計一個例子，先預測再驗證'
@@ -767,6 +788,8 @@ function validateTimes(parts){
    if(count)throw Error('仍有 '+count+' 人'+label+'相關待辦，請核對分組。')
   }
   for(let [,label,value] of text.matchAll(/(待補交|缺交|需補練|實繳|進行中|已完成|完成且達標)(?:的)?(?:人數|筆數|數量)[共有計合為是:約\s]*(\d+)/g))if(+value!==expected[label])throw Error(label+'人數應為 '+expected[label]+'，請重新核對。')
+  if(arrayUnit()&&/(?:全負數|全部為負|全為負|都是負數)[^。！？\n]{0,12}最大值\s*(?:為|是|應為|等於|會是|就是|=)\s*(?:零|0)(?![嗎呢?？])/.test(text))throw Error('全負數的最大值必須小於零。')
+  for(let [,values,v] of normalizeAnswerNumbers(text).matchAll(/\[([\d.,\s+-]+)\][^\n]{0,120}?(?:本題|此題|該題|這一題)(?:的)?最大值[應為是等於:\s]+(-?\d+(?:\.\d+)?)/g))if(Math.max(...values.split(',').map(Number))!==+v)throw Error('本題最大值與輸入不符，請重新驗算。')
   const marks=unit().filter(r=>r.score!==null).map(r=>r.score)
   for(let q of text.split(/[。；！？\n;]/)){
    if(!/(?:全班|全體|全員|全數|全部|所有|每位|每個|每人|每一|大家|無人|人人|均已|都已|皆已|通通)/.test(q)||/(?:若|假設|如果|假如|希望|目標|期望|力求|預期|下次|尚未全部|並非|不是所有|並未全部|並非全|是否|未必)/.test(q))continue
